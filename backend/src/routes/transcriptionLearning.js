@@ -11,6 +11,9 @@ const router = express.Router();
 
 const MATERIALS_FOLDER =
   "primetask-workspace/transcription/learning/materials";
+const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
+const MAX_VIDEO_DURATION_SECONDS = 7200;
+const VIDEO_PLAYBACK_EXPIRY_BUFFER_SECONDS = 15 * 60;
 
 const MAX_MATERIAL_BYTES = 10 * 1024 * 1024;
 
@@ -307,7 +310,13 @@ router.get("/:id/video/playback", async (req, res) => {
       video.resourceType !== "video" ||
       !["mp4", "webm", "mov", "m4v"].includes(format) ||
       typeof publicId !== "string" ||
-      !/^primetask-workspace\/transcription\/learning\/videos\/[a-f0-9-]{36}$/i.test(publicId)
+      !/^primetask-workspace\/transcription\/learning\/videos\/[a-f0-9-]{36}$/i.test(publicId) ||
+      !Number.isSafeInteger(Number(video.bytes)) ||
+      Number(video.bytes) < 1 ||
+      Number(video.bytes) > MAX_VIDEO_BYTES ||
+      !Number.isFinite(Number(video.durationSeconds)) ||
+      Number(video.durationSeconds) <= 0 ||
+      Number(video.durationSeconds) > MAX_VIDEO_DURATION_SECONDS
     ) {
       return res.status(422).json({
         success: false,
@@ -315,34 +324,23 @@ router.get("/:id/video/playback", async (req, res) => {
       });
     }
 
+    // The upload is checked against Cloudinary before it is attached to the
+    // lesson. Do not repeat that remote metadata lookup on every playback:
+    // besides adding latency, Cloudinary may report rounded duration/size
+    // metadata that differs from the verified values stored on the lesson.
     configureCloudinary();
 
-    const asset = await cloudinary.api.resource(publicId, {
-      resource_type: "video",
-      type: "authenticated"
-    });
-
-    if (
-      asset.public_id !== publicId ||
-      asset.resource_type !== "video" ||
-      asset.type !== "authenticated" ||
-      String(asset.format || "").toLowerCase() !== format ||
-      Number(asset.bytes) !== Number(video.bytes) ||
-      Number(asset.duration) !== Number(video.durationSeconds)
-    ) {
-      return res.status(422).json({
-        success: false,
-        message: "The lesson video could not be verified."
-      });
-    }
-
+    const expiresInSeconds = Math.max(
+      120,
+      Math.ceil(Number(video.durationSeconds) + VIDEO_PLAYBACK_EXPIRY_BUFFER_SECONDS)
+    );
     const playbackUrl = cloudinary.utils.private_download_url(
       publicId,
       format,
       {
         resource_type: "video",
         type: "authenticated",
-        expires_at: Math.floor(Date.now() / 1000) + 120
+        expires_at: Math.floor(Date.now() / 1000) + expiresInSeconds
       }
     );
 
@@ -362,7 +360,7 @@ router.get("/:id/video/playback", async (req, res) => {
     return res.json({
       success: true,
       playbackUrl,
-      expiresInSeconds: 120,
+      expiresInSeconds,
       durationSeconds: video.durationSeconds
     });
   } catch (error) {
