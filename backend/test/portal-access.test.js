@@ -64,9 +64,9 @@ test("operator email must match an authorized database user", () => {
   }), false);
 });
 
-test("operator login form and request use only email and password credentials", () => {
+test("operator sign-in form uses only email and password credentials", () => {
   const loginPage = fs.readFileSync(
-    path.resolve(__dirname, "../../operator-frontend/login.html"),
+    path.resolve(__dirname, "../../operator-frontend/heha.html"),
     "utf8"
   );
   const loginScript = fs.readFileSync(
@@ -76,6 +76,9 @@ test("operator login form and request use only email and password credentials", 
 
   assert.match(loginPage, /name="email"/);
   assert.match(loginPage, /name="password"/);
+  assert.match(loginPage, /assets\/js\/config\.js/);
+  assert.match(loginPage, /assets\/js\/operator-login\.js/);
+  assert.match(loginScript, /credentials:\s*["']include["']/);
   assert.doesNotMatch(loginPage, /account\s*id/i);
   assert.doesNotMatch(loginScript, /accountId/i);
 });
@@ -94,7 +97,12 @@ test("platform, founder, and Notes administrator guards are distinct", () => {
 });
 
 test("production portal sessions use a secure parent-domain HttpOnly cookie", () => {
-  const request = { headers: { origin: "https://operator.primetaskworkspace.com" } };
+  const request = {
+    headers: {
+      host: "primetask-workspace.onrender.com",
+      "x-forwarded-host": "operator.primetaskworkspace.com"
+    }
+  };
   const options = cookieOptions(request, { env: { NODE_ENV: "production" } });
   assert.deepEqual(options, {
     httpOnly: true,
@@ -122,11 +130,29 @@ test("non-portal origins and development do not receive a shared production cook
   });
 });
 
-test("a member session on an operator page is redirected to operator login", () => {
+test("a direct Render response does not receive a PrimeTask cookie domain", () => {
+  const request = {
+    headers: {
+      host: "primetask-workspace.onrender.com",
+      origin: "https://operator.primetaskworkspace.com"
+    }
+  };
+
+  assert.equal(
+    cookieDomainForRequest(request, { NODE_ENV: "production" }),
+    undefined
+  );
+  assert.equal(
+    cookieOptions(request, { env: { NODE_ENV: "production" } }).domain,
+    undefined
+  );
+});
+
+test("a member session on an operator page is redirected to current operator sign-in", () => {
   const guard = fs.readFileSync(
     path.resolve(__dirname, "../../operator-frontend/assets/js/operator-guard.js"),
     "utf8"
   );
-  assert.match(guard, /window\.location\.replace\("\/login\.html"\)/);
+  assert.match(guard, /window\.location\.replace\("\/heha"\)/);
   assert.doesNotMatch(guard, /primetaskworkspace\.com\/dashboard\/index\.html/);
 });

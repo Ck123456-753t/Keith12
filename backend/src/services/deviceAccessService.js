@@ -320,7 +320,7 @@ async function authorizeLoginDevice(req, res, user) {
     });
 
     if (newCredential) {
-      setDeviceCookie(res, credential);
+      setDeviceCookie(res, credential, req);
     }
 
     return result;

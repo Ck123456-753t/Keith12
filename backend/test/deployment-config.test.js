@@ -21,6 +21,48 @@ test("frontend API config supports explicit production configuration", () => {
   assert.match(source, /An HTTPS website requires an HTTPS API URL/);
 });
 
+test("member and Operator Portal authentication use their same-origin API proxy", () => {
+  for (const portal of ["frontend", "operator-frontend"]) {
+    const config = fs.readFileSync(
+      path.join(root, portal, "assets/js/config.js"),
+      "utf8"
+    );
+    const vercel = JSON.parse(
+      fs.readFileSync(path.join(root, portal, "vercel.json"), "utf8")
+    );
+    const apiRewrite = vercel.rewrites.find(
+      item => item.source === "/api/:path*"
+    );
+
+    assert.match(config, /apiBase\s*=\s*["']\/api["']/);
+    assert.ok(apiRewrite, `${portal} is missing its same-origin API rewrite`);
+    assert.equal(
+      new URL(apiRewrite.destination.replace(":path*", "auth/login")).hostname,
+      "primetask-workspace.onrender.com"
+    );
+    assert.match(config, /PTW_AUTH_API_LOGIN\s*=\s*`\$\{resolvedApiBase\}\/auth\/login`/);
+    assert.match(config, /PTW_AUTH_API_ME\s*=\s*`\$\{resolvedApiBase\}\/auth\/me`/);
+  }
+
+  const memberLogin = fs.readFileSync(
+    path.join(root, "frontend/auth/login.html"),
+    "utf8"
+  );
+  const operatorLogin = fs.readFileSync(
+    path.join(root, "operator-frontend/assets/js/operator-login.js"),
+    "utf8"
+  );
+  const operatorGuard = fs.readFileSync(
+    path.join(root, "operator-frontend/assets/js/operator-guard.js"),
+    "utf8"
+  );
+
+  assert.match(memberLogin, /credentials:\s*["']include["']/);
+  assert.match(operatorLogin, /credentials:\s*["']include["']/);
+  assert.match(operatorGuard, /credentials:\s*["']include["']/);
+  assert.match(operatorGuard, /fetch\(["']\/api\/auth\/me["']/);
+});
+
 test("Vercel configuration is valid and preserves registration rewrite", () => {
   const config = JSON.parse(
     fs.readFileSync(path.join(root, "frontend/vercel.json"), "utf8")

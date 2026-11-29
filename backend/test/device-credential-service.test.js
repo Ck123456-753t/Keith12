@@ -52,7 +52,7 @@ test("device cookie uses secure HTTP-only settings in production", () => {
 
     assert.equal(options.httpOnly, true);
     assert.equal(options.secure, true);
-    assert.equal(options.sameSite, "none");
+    assert.equal(options.sameSite, "lax");
     assert.equal(options.path, "/");
     assert.equal(options.maxAge, 365 * 24 * 60 * 60 * 1000);
   } finally {
@@ -71,6 +71,73 @@ test("device cookie uses local-development settings outside production", () => {
     assert.equal(options.httpOnly, true);
     assert.equal(options.secure, false);
     assert.equal(options.sameSite, "lax");
+  } finally {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  }
+});
+
+
+test("sets a shared production device cookie for both PrimeTask portals", () => {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+
+  try {
+    for (const host of [
+      "www.primetaskworkspace.com",
+      "operator.primetaskworkspace.com"
+    ]) {
+      const generated = service.createDeviceCredential();
+      let captured = null;
+
+      const response = {
+        cookie(name, value, options) {
+          captured = { name, value, options };
+        }
+      };
+
+      service.setDeviceCookie(response, generated.credential, {
+        headers: {
+          host: "primetask-workspace.onrender.com",
+          "x-forwarded-host": host
+        }
+      });
+
+      assert.equal(captured.name, "ptw_device");
+      assert.equal(captured.value, generated.credential);
+      assert.deepEqual(captured.options, {
+        httpOnly: true,
+        secure: true,
+        sameSite: "lax",
+        path: "/",
+        domain: ".primetaskworkspace.com",
+        maxAge: 365 * 24 * 60 * 60 * 1000
+      });
+    }
+  } finally {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  }
+});
+
+test("does not use Origin alone to choose a cookie domain", () => {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+
+  try {
+    const generated = service.createDeviceCredential();
+    let captured = null;
+    const response = {
+      cookie(name, value, options) {
+        captured = { name, value, options };
+      }
+    };
+
+    service.setDeviceCookie(response, generated.credential, {
+      headers: { origin: "https://operator.primetaskworkspace.com" }
+    });
+
+    assert.equal(captured.options.domain, undefined);
   } finally {
     if (previous === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = previous;

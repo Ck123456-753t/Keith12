@@ -9,19 +9,23 @@ const PORTAL_HOSTS = new Set([
 ]);
 
 function requestOriginHost(req) {
-  const origin = String(req?.get?.("origin") || req?.headers?.origin || "");
+  // Use the host through which the browser reached the API. Vercel's external
+  // rewrite preserves the browser URL and forwards its host; a direct API
+  // request instead exposes the Render host and must not get a portal domain.
+  const forwardedHost = String(
+    req?.get?.("x-forwarded-host") || req?.headers?.["x-forwarded-host"] || ""
+  ).split(",")[0].trim();
+  const requestHost = String(
+    req?.get?.("host") || req?.headers?.host || ""
+  ).split(",")[0].trim();
+  const host = forwardedHost || requestHost;
+
+  if (!host) return "";
+
   try {
-    return new URL(origin).hostname.toLowerCase();
+    return new URL(`https://${host}`).hostname.toLowerCase();
   } catch {
-    const forwardedHost = String(
-      req?.get?.("x-forwarded-host") || req?.headers?.["x-forwarded-host"] ||
-      req?.get?.("host") || req?.headers?.host || ""
-    ).split(",")[0].trim();
-    try {
-      return new URL(`https://${forwardedHost}`).hostname.toLowerCase();
-    } catch {
-      return "";
-    }
+    return "";
   }
 }
 

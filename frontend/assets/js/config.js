@@ -93,8 +93,8 @@
   }
 
   async function registerPtwServiceWorker() {
-    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-      throw new Error("This browser does not support background notifications.");
+    if (!("serviceWorker" in navigator)) {
+      throw new Error("This browser does not support service workers.");
     }
 
     const registration = await navigator.serviceWorker.register("/sw.js", {
