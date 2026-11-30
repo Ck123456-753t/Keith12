@@ -182,30 +182,57 @@
   }
 
   async function loadOverview() {
-    const [tasks, submissions, withdrawals] = await Promise.all([
+    const results = await Promise.allSettled([
       api("/admin/notes/tasks"),
       api("/admin/notes/submissions?status=submitted&limit=50"),
       api("/notes/withdrawals/admin")
     ]);
-    const all = tasks.tasks || [];
-    $("statTasks").textContent = all.length;
-    $("statAvailable").textContent = all.filter(t => t.status === "available").length;
-    $("statSubmissions").textContent = (submissions.submissions || []).length;
-    $("statWithdrawals").textContent = (withdrawals.withdrawals || []).filter(w => w.status === "pending_review").length;
-    $("recentTasks").innerHTML = all.slice(0,8).map(t => `
-      <tr><td>${esc(t.title)}</td><td>${esc(t.durationMinutes)} min</td><td>${usd(t.rewardCents)}</td><td>${status(t.status)}</td></tr>
-    `).join("") || `<tr><td colspan="4" class="empty">No tasks yet.</td></tr>`;
+
+    const errors = [];
+    const [tasksResult, submissionsResult, withdrawalsResult] = results;
+
+    if (tasksResult.status === "fulfilled") {
+      const all = tasksResult.value.tasks || [];
+      $("statTasks").textContent = all.length;
+      $("statAvailable").textContent = all.filter(t => t.status === "available").length;
+      $("recentTasks").innerHTML = all.slice(0, 8).map(t => `
+        <tr><td>${esc(t.title)}</td><td>${esc(t.durationMinutes)} min</td><td>${usd(t.rewardCents)}</td><td>${status(t.status)}</td></tr>
+      `).join("") || `<tr><td colspan="4" class="empty">No tasks yet.</td></tr>`;
+    } else {
+      errors.push("Tasks: " + (tasksResult.reason?.message || "Request failed"));
+    }
+
+    if (submissionsResult.status === "fulfilled") {
+      $("statSubmissions").textContent = (submissionsResult.value.submissions || []).length;
+    } else {
+      errors.push("Submissions: " + (submissionsResult.reason?.message || "Request failed"));
+    }
+
+    if (withdrawalsResult.status === "fulfilled") {
+      $("statWithdrawals").textContent = (withdrawalsResult.value.withdrawals || [])
+        .filter(w => w.status === "pending_review").length;
+    } else {
+      errors.push("Withdrawals: " + (withdrawalsResult.reason?.message || "Request failed"));
+    }
+
+    message(
+      errors.length ? "Some dashboard data could not load. " + errors.join(" | ") : "",
+      errors.length > 0
+    );
   }
 
   async function run(action) {
     message("");
     try {
       if (action === "refresh") {
-        if (page === "overview") await loadOverview();
-        if (page === "tasks") await loadTasks();
-        if (page === "submissions") await loadSubmissions($("filterStatus").value);
-        if (page === "withdrawals") await loadWithdrawals();
-        message("Data refreshed.");
+        if (page === "overview") {
+          await loadOverview();
+        } else {
+          if (page === "tasks") await loadTasks();
+          if (page === "submissions") await loadSubmissions($("filterStatus").value);
+          if (page === "withdrawals") await loadWithdrawals();
+          message("Data refreshed.");
+        }
       }
     } catch (e) { message(e.message, true); }
   }
@@ -302,7 +329,7 @@
     audioFileInput.disabled = batchBusy || batchFiles.length >= 10;
   }
 
-  audioFileInput.addEventListener("change", () => {
+  audioFileInput?.addEventListener("change", () => {
     const selected = Array.from(audioFileInput.files || []);
 
     if (batchFiles.length + selected.length > 10) {
@@ -338,14 +365,14 @@
     if (selected.length) message(selected.length + " audio file(s) added. Check each task title.");
   });
 
-  batchFileList.addEventListener("input", event => {
+  batchFileList?.addEventListener("input", event => {
     const field = event.target.closest("[data-title-id]");
     if (!field) return;
     const item = batchFiles.find(x => x.id === Number(field.dataset.titleId));
     if (item && item.status !== "saved") item.title = field.value;
   });
 
-  batchFileList.addEventListener("click", event => {
+  batchFileList?.addEventListener("click", event => {
     const button = event.target.closest("[data-remove-id]");
     if (!button || batchBusy) return;
     const index = batchFiles.findIndex(x => x.id === Number(button.dataset.removeId));
@@ -355,7 +382,7 @@
     }
   });
 
-  $("clearBatchBtn").addEventListener("click", () => {
+  $("clearBatchBtn")?.addEventListener("click", () => {
     if (batchBusy) return;
     batchFiles.splice(0, batchFiles.length);
     renderBatch();
@@ -469,7 +496,7 @@
     }
   }
 
-  audioTaskForm.addEventListener("submit", async event => {
+  audioTaskForm?.addEventListener("submit", async event => {
     event.preventDefault();
     if (batchBusy) return;
 
