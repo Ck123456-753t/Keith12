@@ -3,7 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#061225">
+  <meta name="theme-color" content="#050b18">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="PTW Operator">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
+  <link rel="apple-touch-icon" href="/assets/icon-192.png">
   <meta name="description" content="Secure PrimeTask Workspace operator sign in.">
   <title>Operator Sign In | PrimeTask Workspace</title>
   <style>
@@ -29,8 +35,43 @@
       <input id="password" name="password" type="password" autocomplete="current-password" maxlength="72" required>
       <div class="message" id="message" role="status" aria-live="polite"></div>
       <button id="submit" type="submit">Verify and sign in</button>
+      <button id="installApp" type="button" hidden
+        style="margin-top:12px;background:#172d49;border:1px solid #385779">
+        Install Operator App
+      </button>
     </form>
     <a class="back" href="https://primetaskworkspace.com">← Member portal</a>
   </main>
+
+  <script id="ptw-operator-pwa">
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js", {scope: "/"})
+          .catch(error => console.error("Operator PWA registration failed:", error));
+      });
+    }
+
+    let deferredInstallPrompt;
+    const installButton = document.getElementById("installApp");
+
+    window.addEventListener("beforeinstallprompt", event => {
+      event.preventDefault();
+      deferredInstallPrompt = event;
+      installButton.hidden = false;
+    });
+
+    installButton.addEventListener("click", async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      installButton.hidden = true;
+    });
+
+    window.addEventListener("appinstalled", () => {
+      installButton.hidden = true;
+      deferredInstallPrompt = null;
+    });
+  </script>
 </body>
 </html>
