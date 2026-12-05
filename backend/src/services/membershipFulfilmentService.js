@@ -308,6 +308,19 @@ async function fulfilMembershipPurchase(purchaseId, options = {}) {
         throw codedError("PURCHASE_CHANGED");
       }
 
+      // Membership activation overrides a pending retention decision in the
+      // same transaction that grants the qualifying membership.
+      await User.updateOne(
+        { _id: purchaser._id, "retention.eligible": { $ne: false } },
+        { $set: {
+          "retention.eligible": false,
+          "retention.finalStatus": "cancelled",
+          "retention.cancelledAt": now,
+          "retention.cancellationReason": "active_membership"
+        } },
+        { session }
+      );
+
       result = {
         purchaseId: String(purchase._id),
         membershipId: String(membership._id),

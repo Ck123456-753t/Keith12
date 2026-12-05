@@ -53,6 +53,10 @@ const {
   startPushOutboxWorker,
   stopPushOutboxWorker
 } = require("./services/pushOutboxWorker");
+const {
+  startAccountRetentionWorker,
+  stopAccountRetentionWorker
+} = require("./services/accountRetentionWorker");
 const depositDiagnosticsRoutes = require("./routes/depositDiagnostics");
 const darajaCallbackRoutes = require("./routes/darajaCallbacks");
 const darajaB2CCallbackRoutes = require("./routes/darajaB2CCallbacks");
@@ -343,6 +347,7 @@ async function startServer() {
     console.log("MongoDB connected successfully.");
 
     startPushOutboxWorker();
+    startAccountRetentionWorker();
     startDepositRecoveryWorker();
     startTranscriptionMinuteRecoveryWorker();
     startMembershipRecoveryWorker();
@@ -386,6 +391,7 @@ async function shutdown(signal) {
   try {
     await stopTranscriptionJobRotationWorker();
     stopPushOutboxWorker();
+    stopAccountRetentionWorker();
     stopDepositRecoveryWorker();
     stopTranscriptionMinuteRecoveryWorker();
     stopMembershipRecoveryWorker();

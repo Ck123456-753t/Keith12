@@ -134,6 +134,27 @@ const userSchema = new mongoose.Schema(
     lastLoginAt: {
       type: Date,
       default: null
+    },
+
+    retention: {
+      eligible: { type: Boolean, default: true, index: true },
+      scheduledDeletionAt: { type: Date, default: null, index: true },
+      warningStatus: { type: String, enum: ["pending", "sending", "sent", "failed", "cancelled"], default: "pending" },
+      warningDeliveredAt: { type: Date, default: null },
+      warningAttempts: { type: Number, default: 0, min: 0 },
+      warningClaimedAt: { type: Date, default: null },
+      warningLastError: { type: String, default: "", maxlength: 500 },
+      finalStatus: { type: String, enum: ["pending", "sending", "sent", "failed", "cancelled"], default: "pending" },
+      finalDeliveredAt: { type: Date, default: null },
+      finalAttempts: { type: Number, default: 0, min: 0 },
+      finalClaimedAt: { type: Date, default: null },
+      finalLastError: { type: String, default: "", maxlength: 500 },
+      cancelledAt: { type: Date, default: null },
+      cancellationReason: { type: String, default: "", maxlength: 120 },
+      protectedAt: { type: Date, default: null },
+      protectionReason: { type: String, default: "", maxlength: 120 },
+      deletedAt: { type: Date, default: null },
+      deletionOutcome: { type: String, default: "", maxlength: 120 }
     }
   },
   {
