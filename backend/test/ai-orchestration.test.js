@@ -129,6 +129,34 @@ test("timeout aborts a stalled provider request", async t => {
   await assert.rejects(() => providers.generate({ model: "timeout-test", messages: [{ role: "user", content: "hi" }] }), error => error.code === "PROVIDER_ABORTED");
 });
 
+test("all requested provider adapters are independently registered", () => {
+  for (const id of ["gemini", "grok", "groq", "openai", "anthropic", "openrouter", "mistral", "deepseek"]) {
+    assert.equal(typeof providers.adapters.get(id)?.generate, "function", `${id} adapter`);
+  }
+  assert.notEqual(providers.adapters.get("grok"), providers.adapters.get("groq"));
+});
+
+test("numbered credentials are selectable and never exposed as secret values", async t => {
+  const names = ["AI_GROQ_API_KEY_1", "AI_GROQ_API_KEY_2", "AI_GROQ_MODELS"];
+  const before = Object.fromEntries(names.map(name => [name, process.env[name]]));
+  t.after(() => names.forEach(name => before[name] === undefined ? delete process.env[name] : process.env[name] = before[name]));
+  process.env.AI_GROQ_API_KEY_1 = "invalid-secret-one";
+  process.env.AI_GROQ_API_KEY_2 = "valid-secret-two";
+  process.env.AI_GROQ_MODELS = "groq-test";
+  const originalFetch = global.fetch; const seen = [];
+  global.fetch = async (url, init) => {
+    seen.push(init.headers.Authorization);
+    if (seen.length === 1) return responseSSE("", 401);
+    return responseSSE(sse({ choices: [{ delta: { content: "ok" } }] }, "[DONE]"));
+  };
+  t.after(() => { global.fetch = originalFetch; });
+  const result = await providers.generate({ model: "groq-test", messages: [{ role: "user", content: "hi" }] });
+  assert.equal(result.provider, "groq");
+  assert.deepEqual(seen, ["Bearer invalid-secret-one", "Bearer valid-secret-two"]);
+  assert.equal(JSON.stringify(providers.providers()).includes("invalid-secret-one"), false);
+  assert.equal(JSON.stringify(providers.providers()).includes("valid-secret-two"), false);
+});
+
 test("operator moderation metadata is persisted with safe review states", () => {
   const Conversation = require("../src/models/AIConversation");
   const moderation = Conversation.schema.path("moderationStatus");

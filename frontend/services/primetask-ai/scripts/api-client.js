@@ -48,6 +48,11 @@ export async function streamMessage(path, { body, signal, onEvent } = {}) {
 }
 export const api = {
   listConversations: () => request("/ai/conversations"),
+  divisions: () => request("/v1/ai/divisions"),
+  division: id => request(`/v1/ai/divisions/${encodeURIComponent(id)}`),
+  divisionCapabilities: id => request(`/v1/ai/divisions/${encodeURIComponent(id)}/capabilities`),
+  divisionTools: id => request(`/v1/ai/divisions/${encodeURIComponent(id)}/tools`),
+  createDivisionConversation: (id, data = {}) => request(`/v1/ai/divisions/${encodeURIComponent(id)}/conversations`, { method: "POST", body: JSON.stringify(data) }),
   createConversation: data => request("/ai/conversations", { method: "POST", body: JSON.stringify(data) }),
   getConversation: id => request(`/ai/conversations/${encodeURIComponent(id)}`),
   updateConversation: (id, data) => request(`/ai/conversations/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(data) }),
@@ -58,6 +63,17 @@ export const api = {
   models: () => request("/ai/models"),
   preferences: () => request("/ai/preferences"),
   savePreferences: data => request("/ai/preferences", { method: "PATCH", body: JSON.stringify(data) }),
-  projects: () => request("/ai/projects"),
+  projects: options => request(`/ai/projects${options ? `?${new URLSearchParams(options)}` : ""}`),
+  createProject: data => request("/ai/projects", { method: "POST", body: JSON.stringify(data) }),
+  getProject: id => request(`/ai/projects/${encodeURIComponent(id)}`),
+  updateProject: (id, data) => request(`/ai/projects/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(data) }),
+  deleteProject: id => request(`/ai/projects/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  projectConversations: (id, q = "") => request(`/ai/projects/${encodeURIComponent(id)}/conversations${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+  projectActivity: id => request(`/ai/projects/${encodeURIComponent(id)}/activity`),
+  projectFiles: id => request(`/ai/files?projectId=${encodeURIComponent(id)}`),
+  filePreview: id => request(`/ai/files/${encodeURIComponent(id)}/preview`),
+  uploadFiles: (conversationId, files, projectId) => { const body = new FormData(); for (const file of files) body.append("files", file); if (projectId) body.append("projectId", projectId); return request(`/ai/conversations/${encodeURIComponent(conversationId)}/attachments`, { method: "POST", body }); },
+  fileDownloadUrl: id => `${root()}/ai/files/${encodeURIComponent(id)}`,
+  deleteFile: id => request(`/ai/files/${encodeURIComponent(id)}`, { method: "DELETE" }),
   usage: () => request("/ai/usage")
 };
