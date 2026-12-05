@@ -42,6 +42,7 @@ let auditEntries;
 let registrationSetting;
 let salesRows;
 let commissionRows;
+let authenticatedRole;
 
 function makeSettingsDocument() {
   return {
@@ -132,11 +133,12 @@ beforeEach(() => {
     { _id: "paid", totalCents: 450, count: 1 },
     { _id: "reversed", totalCents: 100, count: 1 }
   ];
+  authenticatedRole = "admin";
 
   User.findById = () => ({
     select: async () => ({
       _id: adminId,
-      role: "admin",
+      role: authenticatedRole,
       status: "active",
       sessionVersion: 0
     })
@@ -216,9 +218,10 @@ test("settings endpoint returns platform defaults", async () => {
 });
 
 test("settings update saves changes and records an audit entry", async () => {
+  authenticatedRole = "founder";
   const { response, body } = await request("/api/admin/settings", {
     method: "PUT",
-    role: "admin",
+    role: "founder",
     body: { registrationEnabled: false }
   });
 
@@ -232,6 +235,7 @@ test("settings update saves changes and records an audit entry", async () => {
 });
 
 test("settings update rejects non-boolean and unknown fields", async () => {
+  authenticatedRole = "founder";
   const invalidValues = [
     { registrationEnabled: "false" },
     { maintenanceMode: 1 },
@@ -242,7 +246,7 @@ test("settings update rejects non-boolean and unknown fields", async () => {
   for (const body of invalidValues) {
     const { response } = await request("/api/admin/settings", {
       method: "PUT",
-      role: "admin",
+      role: "founder",
       body
     });
 
@@ -254,9 +258,10 @@ test("settings update rejects non-boolean and unknown fields", async () => {
 });
 
 test("exchange rate can be saved and is included in the audit log", async () => {
+  authenticatedRole = "founder";
   const { response, body } = await request("/api/admin/settings", {
     method: "PUT",
-    role: "admin",
+    role: "founder",
     body: { exchangeRateKesPerUsd: 130.25 }
   });
 
@@ -269,10 +274,11 @@ test("exchange rate can be saved and is included in the audit log", async () => 
 });
 
 test("exchange rate rejects values outside range or with excess precision", async () => {
+  authenticatedRole = "founder";
   for (const rate of [0, 1000.1, -1, "130", null, 130.12345, NaN]) {
     const { response } = await request("/api/admin/settings", {
       method: "PUT",
-      role: "admin",
+      role: "founder",
       body: { exchangeRateKesPerUsd: rate }
     });
     assert.equal(response.status, 400, `Expected rejection for rate ${String(rate)}`);
