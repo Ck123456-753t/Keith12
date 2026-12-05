@@ -12,8 +12,12 @@ const adminAuditLogSchema = new mongoose.Schema({
   targetUserId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "User",
-    required: true,
+    default: null,
     index: true
+  },
+  metadata: {
+    type: mongoose.Schema.Types.Mixed,
+    default: null
   },
   action: {
     type: String,

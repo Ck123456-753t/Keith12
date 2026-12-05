@@ -102,6 +102,8 @@ const adminTestimonialsRoutes = require("./routes/adminTestimonials");
 const adminSecurityRoutes = require("./routes/adminSecurity");
 const adminApiRequestsRoutes = require("./routes/adminApiRequests");
 const adminBulkEmailRoutes = require("./routes/adminBulkEmail");
+const aiRoutes = require("./routes/ai");
+const { cleanupExpired: cleanupExpiredAIConversations } = require("./services/aiRetention");
 
 const apiRequestMonitor = require("./middleware/apiRequestMonitor");
 
@@ -213,6 +215,10 @@ const authLimiter = rateLimit({
 });
 
 app.use("/api/auth", authLimiter, authRoutes);
+// Canonical versioned API plus the unversioned path used by the existing adapter.
+app.use("/api/v1/ai", aiRoutes);
+app.use("/api/ai", aiRoutes);
+mountPlatformAdmin("/api/admin/ai", aiRoutes);
 app.use("/api/profile", profileRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/notifications/push", pushSubscriptionsRoutes);
@@ -346,8 +352,16 @@ async function startServer() {
 
     console.log("MongoDB connected successfully.");
 
+    const aiProviderConfiguration = await require("./models/AIProviderConfiguration").findOne({ key: "primetask-ai" }).lean();
+    if (aiProviderConfiguration?.configuration) require("./services/aiProviderRegistry").applyAdminConfiguration(aiProviderConfiguration.configuration);
+
     startPushOutboxWorker();
     startAccountRetentionWorker();
+    if (process.env.AI_EXPIRATION_CLEANUP_ENABLED !== "false") {
+      const cleanupInterval = setInterval(() => cleanupExpiredAIConversations().catch(error => console.error("PrimeTask AI expiration cleanup failed:", error.message)), Number(process.env.AI_EXPIRATION_CLEANUP_INTERVAL_MS || 15 * 60 * 1000));
+      cleanupInterval.unref();
+      cleanupExpiredAIConversations().catch(error => console.error("PrimeTask AI initial expiration cleanup failed:", error.message));
+    }
     startDepositRecoveryWorker();
     startTranscriptionMinuteRecoveryWorker();
     startMembershipRecoveryWorker();
