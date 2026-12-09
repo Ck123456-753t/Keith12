@@ -1,1 +1,0 @@
-export const statusMessage = message => ({ role: "status", text: String(message) });
