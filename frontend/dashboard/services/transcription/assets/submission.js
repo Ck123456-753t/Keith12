@@ -59,6 +59,14 @@
   function setSubmitBusy(busy) {
     state.busy = busy;
     ui.submit.disabled = busy;
+    ui.file.disabled = busy || state.format !== "docx" ||
+      state.job?.canSubmit !== true;
+    ui.link.disabled = busy || state.job?.canSubmit !== true;
+    ui.editor.contentEditable = !busy && state.format === "text" &&
+      state.job?.canSubmit === true ? "true" : "false";
+    $$(".format-tab").forEach(button => {
+      button.disabled = busy || state.job?.canSubmit !== true;
+    });
     ui.submit.innerHTML = busy
       ? "Submitting…"
       : 'Submit Work <span>→</span>';
@@ -215,21 +223,27 @@
     ui.characterCount.textContent = `${text.length} characters`;
   }
 
-  function setFormat() {
-    state.format = "text";
+  function setFormat(format = "text") {
+    state.format = format === "docx" ? "docx" : "text";
 
     $$(".format-tab").forEach(button => {
-      const isText = button.dataset.format === "text";
+      const isActive = button.dataset.format === state.format;
 
-      button.classList.toggle("active", isText);
-      button.setAttribute("aria-pressed", String(isText));
-      button.disabled = !isText;
+      button.classList.toggle("active", isActive);
+      button.setAttribute("aria-pressed", String(isActive));
+      button.disabled = state.busy || state.job?.canSubmit !== true;
     });
 
-    $("#textWorkspace").classList.remove("hidden");
-    $("#docxWorkspace").classList.add("hidden");
+    $("#textWorkspace").classList.toggle("hidden", state.format !== "text");
+    $("#docxWorkspace").classList.toggle("hidden", state.format !== "docx");
 
-    if (ui.file) ui.file.disabled = true;
+    if (ui.file) {
+      ui.file.disabled = state.busy || state.format !== "docx" ||
+        state.job?.canSubmit !== true;
+    }
+
+    ui.editor.contentEditable = !state.busy && state.format === "text" &&
+      state.job?.canSubmit === true ? "true" : "false";
 
     showSubmitMessage("");
   }
@@ -274,9 +288,15 @@
   function renderJob(job) {
     state.job = job;
     ui.submit.disabled = job.canSubmit !== true;
-    ui.file.disabled = true;
+    ui.file.disabled = job.canSubmit !== true || state.format !== "docx";
     ui.link.disabled = job.canSubmit !== true;
-    ui.editor.contentEditable = job.canSubmit === true ? "true" : "false";
+    ui.editor.contentEditable = job.canSubmit === true && state.format === "text"
+      ? "true"
+      : "false";
+
+    $$(".format-tab").forEach(button => {
+      button.disabled = job.canSubmit !== true;
+    });
 
     ui.title.textContent = "Audio";
     ui.description.textContent =
@@ -383,17 +403,70 @@
       );
     }
 
-    const text = (ui.editor.innerText || "").trim();
-
-    if (!text) {
-      throw new Error("Enter your transcript before submitting.");
+    if (state.format === "docx") {
+      const file = ui.file.files?.[0];
+      if (!file) throw new Error("Choose a DOCX document before submitting.");
+      if (!/\.docx$/i.test(file.name)) {
+        throw new Error("Choose a valid .docx Word document.");
+      }
+      if (!Number.isSafeInteger(file.size) || file.size < 1 ||
+          file.size > 10 * 1024 * 1024) {
+        throw new Error("The DOCX document must be larger than zero and no more than 10 MB.");
+      }
+      return { text: "", link, file };
     }
 
+    const text = (ui.editor.innerText || "").trim();
+    if (!text) throw new Error("Enter your transcript before submitting.");
     if (text.length > 200000) {
       throw new Error("Transcript exceeds the 200,000-character limit.");
     }
 
-    return { text, link };
+    return { text, link, file: null };
+  }
+
+  async function uploadDocument(jobIdValue, file) {
+    showSubmitMessage("Preparing secure document upload…");
+    const signed = await api(
+      `/transcription/jobs/${encodeURIComponent(jobIdValue)}/submissions/document-signature`,
+      {
+        method: "POST",
+        body: JSON.stringify({ originalName: file.name, size: file.size })
+      }
+    );
+
+    if (!signed.cloudName || !signed.apiKey || !signed.signature ||
+        !signed.params?.public_id) {
+      throw new Error("The server returned an incomplete Cloudinary upload authorization.");
+    }
+
+    const upload = new FormData();
+    Object.entries(signed.params).forEach(([key, value]) => {
+      upload.append(key, String(value));
+    });
+    upload.append("api_key", signed.apiKey);
+    upload.append("signature", signed.signature);
+    upload.append("file", file);
+
+    showSubmitMessage("Uploading DOCX securely to Cloudinary… Keep this page open.");
+    const response = await fetch(
+      `https://api.cloudinary.com/v1_1/${encodeURIComponent(signed.cloudName)}/raw/upload`,
+      { method: "POST", body: upload }
+    );
+    const result = await response.json().catch(() => null);
+
+    if (!response.ok || !result?.public_id) {
+      throw new Error(result?.error?.message || "Cloudinary document upload failed.");
+    }
+    if (result.public_id !== signed.params.public_id) {
+      throw new Error("Cloudinary returned a different document than the one authorized.");
+    }
+
+    return {
+      publicId: result.public_id,
+      originalName: file.name,
+      size: file.size
+    };
   }
 
   async function submitWork() {
@@ -424,19 +497,29 @@
     }
 
     setSubmitBusy(true);
-    showSubmitMessage("Submitting transcript and documentation link…");
 
     try {
+      const document = submission.file
+        ? await uploadDocument(id, submission.file)
+        : null;
+
+      showSubmitMessage(
+        document
+          ? "Verifying your document and sending it to admin review…"
+          : "Submitting transcript and documentation link…"
+      );
       const result = await api(
         `/transcription/jobs/${encodeURIComponent(id)}/submissions`,
         {
           method: "POST",
           body: JSON.stringify({
             transcriptText: submission.text,
-            submissionLink: submission.link
+            submissionLink: submission.link,
+            ...(document ? { document } : {})
           })
         }
       );
+      state.job.canSubmit = false;
 
       showSubmitMessage(
         result.message || "Your submission was received.",
@@ -448,6 +531,8 @@
       ui.submit.innerHTML = "Submission received ✓";
       ui.editor.contentEditable = "false";
       ui.link.disabled = true;
+      ui.file.disabled = true;
+      $$(".format-tab").forEach(button => { button.disabled = true; });
 
     } catch (error) {
       showSubmitMessage(error.message, "error");
@@ -538,7 +623,9 @@
 
   $$(".format-tab").forEach(button => {
     button.addEventListener("click", () => {
-      if (button.dataset.format === "text") setFormat("text");
+      if (["text", "docx"].includes(button.dataset.format)) {
+        setFormat(button.dataset.format);
+      }
     });
   });
 
@@ -557,6 +644,7 @@
     ui.fileName.textContent = file
       ? `${file.name} · ${(file.size / 1024 / 1024).toFixed(2)} MB`
       : "No document selected";
+    showSubmitMessage("");
   });
 
   $("#openLink").addEventListener("click", () => {

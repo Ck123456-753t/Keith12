@@ -170,10 +170,9 @@ transcriptionSubmissionSchema.pre("validate", function validateSubmission() {
     this.transcriptText.trim().length > 0;
 
   const hasDocument = typeof this.documentPublicId === "string" &&
-    /^primetask-workspace\/transcription\/documents\/[A-Za-z0-9_./-]+$/.test(
+    /^primetask-workspace\/transcription\/documents\/[0-9a-f-]{36}\.docx$/i.test(
       this.documentPublicId
-    ) &&
-    !this.documentPublicId.includes("..");
+    );
 
   if (this.submissionLink) {
     try {
@@ -197,10 +196,10 @@ transcriptionSubmissionSchema.pre("validate", function validateSubmission() {
     }
   }
 
-  if (!hasText) {
+  if (!hasText && !hasDocument) {
     this.invalidate(
       "transcriptText",
-      "Transcript text is required."
+      "Submit transcript text or attach a valid DOCX document."
     );
   }
 

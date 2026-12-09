@@ -655,13 +655,23 @@ async function getVerifiedSubmissionDocument(publicId, userId, jobId) {
     asset.resource_type !== "raw" ||
     asset.type !== "authenticated" ||
     String(asset.format || "").toLowerCase() !== "docx" ||
-    !Number.isSafeInteger(bytes) ||
-    bytes < 1 ||
-    bytes > MAX_DOCUMENT_BYTES ||
     String(custom.ptw_user_id || "") !== String(userId) ||
     String(custom.ptw_job_id || "") !== String(jobId)
   ) {
     throw new Error("Cloudinary document verification failed.");
+  }
+
+  const verifiedDocumentError = error => {
+    error.documentVerified = true;
+    throw error;
+  };
+
+  if (
+    !Number.isSafeInteger(bytes) ||
+    bytes < 1 ||
+    bytes > MAX_DOCUMENT_BYTES
+  ) {
+    verifiedDocumentError(new Error("The stored DOCX has an invalid file size."));
   }
 
   const url = cloudinary.utils.private_download_url(
@@ -682,17 +692,33 @@ async function getVerifiedSubmissionDocument(publicId, userId, jobId) {
     throw new Error("Cloudinary returned an unexpected download URL.");
   }
 
-  const response = await fetch(parsed.href);
+  let response;
+  try {
+    response = await fetch(parsed.href, { redirect: "error" });
+  } catch (error) {
+    verifiedDocumentError(error);
+  }
   if (!response.ok) {
-    throw new Error("Could not retrieve the uploaded DOCX from Cloudinary.");
+    verifiedDocumentError(
+      new Error("Could not retrieve the uploaded DOCX from Cloudinary.")
+    );
   }
 
-  const buffer = Buffer.from(await response.arrayBuffer());
+  let buffer;
+  try {
+    buffer = Buffer.from(await response.arrayBuffer());
+  } catch (error) {
+    verifiedDocumentError(error);
+  }
   if (!buffer.length || buffer.length > MAX_DOCUMENT_BYTES) {
-    throw new Error("The stored DOCX has an invalid file size.");
+    verifiedDocumentError(new Error("The stored DOCX has an invalid file size."));
   }
 
-  await validateDocx(buffer);
+  try {
+    await validateDocx(buffer);
+  } catch (error) {
+    verifiedDocumentError(error);
+  }
   return { asset, buffer, bytes };
 }
 
@@ -813,20 +839,45 @@ router.post(
     const transcriptText = typeof req.body?.transcriptText === "string"
       ? req.body.transcriptText.trim()
       : "";
-
     const hasText = transcriptText.length > 0;
 
-    if (req.body?.document) {
+    const documentInput = req.body?.document;
+    if (documentInput !== undefined &&
+        (!documentInput || typeof documentInput !== "object" ||
+         Array.isArray(documentInput))) {
       return res.status(400).json({
         success: false,
-        message: "DOCX submissions are not available yet. Submit transcript text."
+        message: "Provide a valid DOCX document reference."
       });
     }
 
-    if (!hasText) {
+    const documentPublicId = typeof documentInput?.publicId === "string"
+      ? documentInput.publicId.trim()
+      : "";
+    const documentOriginalName = typeof documentInput?.originalName === "string"
+      ? documentInput.originalName.trim().split(/[\\/]/).pop()
+        .replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 255)
+      : "";
+    const declaredDocumentBytes = Number(documentInput?.size);
+    const hasDocument = Boolean(documentPublicId);
+
+    if (hasDocument && (
+      !expectedDocumentPublicId(documentPublicId) ||
+      !/\.docx$/i.test(documentOriginalName) ||
+      !Number.isSafeInteger(declaredDocumentBytes) ||
+      declaredDocumentBytes < 1 ||
+      declaredDocumentBytes > MAX_DOCUMENT_BYTES
+    )) {
       return res.status(400).json({
         success: false,
-        message: "Transcript text is required."
+        message: "Choose a valid .docx document no larger than 10 MB and upload it again."
+      });
+    }
+
+    if (!hasText && !hasDocument) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter transcript text or attach a DOCX document."
       });
     }
 
@@ -870,6 +921,8 @@ router.post(
     const submissionTime = new Date();
 
     let oldPublicId = null;
+    let submittedDocumentPublicId = null;
+    let documentCommitted = false;
 
     try {
       await releaseExpiredAssignments();
@@ -901,15 +954,51 @@ router.post(
         });
       }
 
+      let verifiedDocument = null;
+      if (hasDocument) {
+        if (!cloudinaryDocumentStorageReady()) {
+          return res.status(503).json({
+            success: false,
+            message: "Document storage is not configured."
+          });
+        }
 
+        try {
+          verifiedDocument = await getVerifiedSubmissionDocument(
+            documentPublicId,
+            req.user._id,
+            eligibleJob._id
+          );
+        } catch (error) {
+          if (error.documentVerified) {
+            submittedDocumentPublicId = documentPublicId;
+          }
+          console.error("DOCX submission verification error:", error.message);
+          return res.status(400).json({
+            success: false,
+            message: "The uploaded file could not be verified as a valid DOCX. Upload it again."
+          });
+        }
+
+        // The document has passed Cloudinary owner/job verification, so it is
+        // now safe to clean up if later checks or the database transaction fail.
+        submittedDocumentPublicId = documentPublicId;
+
+        if (verifiedDocument.bytes !== declaredDocumentBytes) {
+          return res.status(400).json({
+            success: false,
+            message: "The uploaded document size changed. Choose it again and retry."
+          });
+        }
+      }
 
       const content = {
         transcriptText,
         submissionLink,
-        documentPublicId: null,
-        documentOriginalName: "",
-        documentBytes: null,
-        documentFormat: null
+        documentPublicId: verifiedDocument ? documentPublicId : null,
+        documentOriginalName: verifiedDocument ? documentOriginalName : "",
+        documentBytes: verifiedDocument ? verifiedDocument.bytes : null,
+        documentFormat: verifiedDocument ? "docx" : null
       };
 
       let submissionResponse = null;
@@ -1002,7 +1091,7 @@ router.post(
               id: String(submission._id),
               jobId: String(submission.jobId),
               status: submission.status,
-              contentType: "text",
+              contentType: verifiedDocument ? "docx" : "text",
               revisionCount: submission.revisionCount || 0,
               reward: Number((submission.rewardCents / 100).toFixed(2)),
               currency: "USD",
@@ -1032,7 +1121,7 @@ router.post(
               id: String(created._id),
               jobId: String(created.jobId),
               status: created.status,
-              contentType: "text",
+              contentType: verifiedDocument ? "docx" : "text",
               revisionCount: created.revisionCount || 0,
               reward: Number((created.rewardCents / 100).toFixed(2)),
               currency: "USD",
@@ -1043,6 +1132,8 @@ router.post(
       } finally {
         await session.endSession();
       }
+
+      documentCommitted = true;
 
       // Remove a legacy DOCX only after its replacement is committed.
       if (oldPublicId) {
@@ -1089,6 +1180,12 @@ router.post(
         success: false,
         message: "Could not submit this transcript. Check the job status before retrying."
       });
+    } finally {
+      // A direct Cloudinary upload is temporary until MongoDB accepts it.
+      // Remove orphaned uploads on all unsuccessful submissions/revisions.
+      if (submittedDocumentPublicId && !documentCommitted) {
+        await deleteSubmissionDocument(submittedDocumentPublicId);
+      }
     }
   }
 );

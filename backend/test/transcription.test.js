@@ -24,6 +24,8 @@ const adminTranscriptionRoutes =
 const transcriptionRoutes = require("../src/routes/transcription");
 const TranscriptionJob = require("../src/models/TranscriptionJob");
 const TranscriptionSettings = require("../src/models/TranscriptionSettings");
+const TranscriptionSubmission = require("../src/models/TranscriptionSubmission");
+const Membership = require("../src/models/Membership");
 const cloudinary = require("cloudinary").v2;
 
 
@@ -31,6 +33,9 @@ const originalFindById = User.findById;
 const originalJobFindOne = TranscriptionJob.findOne;
 const originalJobCreate = TranscriptionJob.create;
 const originalSettingsFindOne = TranscriptionSettings.findOne;
+const originalMembershipFindOne = Membership.findOne;
+const originalSubmissionFindOne = TranscriptionSubmission.findOne;
+const originalJobFind = TranscriptionJob.find;
 const originalCloudinaryResource = cloudinary.api.resource;
 const originalPrivateDownloadUrl = cloudinary.utils.private_download_url;
 const originalFetch = globalThis.fetch;
@@ -121,12 +126,121 @@ before(async () => {
 afterEach(() => {
   mockedRole = "user";
   TranscriptionJob.findOne = originalJobFindOne;
+  TranscriptionJob.find = originalJobFind;
   TranscriptionJob.create = originalJobCreate;
   TranscriptionSettings.findOne = originalSettingsFindOne;
+  Membership.findOne = originalMembershipFindOne;
+  TranscriptionSubmission.findOne = originalSubmissionFindOne;
   cloudinary.api.resource = originalCloudinaryResource;
   cloudinary.utils.private_download_url = originalPrivateDownloadUrl;
   globalThis.fetch = originalFetch;
   restoreCloudinaryEnv();
+});
+
+test("DOCX-only transcription submissions pass model content validation", async () => {
+  const submission = new TranscriptionSubmission({
+    jobId: "507f1f77bcf86cd799439012",
+    userId: testUserId,
+    transcriptText: "",
+    submissionLink: "https://example.com/transcription-notes",
+    documentPublicId:
+      "primetask-workspace/transcription/documents/550e8400-e29b-41d4-a716-446655440000.docx",
+    documentOriginalName: "transcript.docx",
+    documentBytes: 42,
+    documentFormat: "docx",
+    rewardCents: 100
+  });
+
+  await assert.doesNotReject(submission.validate());
+});
+
+test("DOCX-only submission reaches assignment checks without transcript text", async () => {
+  mockedRole = "user";
+  Membership.findOne = () => ({
+    select() {
+      return { lean: async () => ({ _id: "507f1f77bcf86cd799439013" }) };
+    }
+  });
+  TranscriptionJob.find = () => ({
+    select() { return { lean: async () => [] }; }
+  });
+  TranscriptionJob.findOne = () => ({ select: async () => null });
+
+  const { response, body } = await request(
+    "/api/transcription/jobs/507f1f77bcf86cd799439012/submissions",
+    {
+      method: "POST",
+      role: "user",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        transcriptText: "",
+        submissionLink: "https://example.com/transcription-notes",
+        document: {
+          publicId:
+            "primetask-workspace/transcription/documents/550e8400-e29b-41d4-a716-446655440000.docx",
+          originalName: "transcript.docx",
+          size: 42
+        }
+      })
+    }
+  );
+
+  assert.equal(response.status, 409);
+  assert.match(body.message, /awarded job/i);
+  assert.doesNotMatch(body.message, /transcript text is required/i);
+});
+
+test("transcription document signature is bound to the authenticated job and user", async () => {
+  mockedRole = "user";
+  setTestCloudinaryEnv();
+
+  const jobId = "507f1f77bcf86cd799439012";
+  Membership.findOne = () => ({
+    select() {
+      return { lean: async () => ({ _id: "507f1f77bcf86cd799439013" }) };
+    }
+  });
+  TranscriptionJob.find = () => ({
+    select() { return { lean: async () => [] }; }
+  });
+  TranscriptionJob.findOne = query => ({
+    select: async () => {
+      assert.equal(String(query._id), jobId);
+      assert.equal(String(query.assignedUserId), testUserId);
+      return { _id: jobId };
+    }
+  });
+  TranscriptionSubmission.findOne = query => ({
+    select: async () => {
+      assert.equal(String(query.jobId), jobId);
+      assert.equal(String(query.userId), testUserId);
+      return null;
+    }
+  });
+
+  const { response, body } = await request(
+    `/api/transcription/jobs/${jobId}/submissions/document-signature`,
+    {
+      method: "POST",
+      role: "user",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ originalName: "transcript.docx", size: 42 })
+    }
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(body.success, true);
+  assert.equal(body.params.type, "authenticated");
+  assert.equal(body.params.allowed_formats, "docx");
+  assert.match(
+    body.params.public_id,
+    /^primetask-workspace\/transcription\/documents\/[0-9a-f-]{36}\.docx$/i
+  );
+  assert.equal(
+    body.params.context,
+    `ptw_user_id=${testUserId}|ptw_job_id=${jobId}`
+  );
+  assert.ok(body.signature);
 });
 
 after(async () => {
