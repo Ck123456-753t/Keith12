@@ -47,6 +47,7 @@ let capturedTransactions;
 let capturedAudits;
 let capturedReferrals;
 let userLookup;
+let founderProfile;
 let walletUpdateCount;
 let sessionActive;
 let sessionHistory;
@@ -103,6 +104,13 @@ beforeEach(() => {
   sessionActive = true;
   sessionHistory = [{ createdAt: new Date(), lastSeenAt: new Date(), expiresAt: new Date(Date.now() + 60_000), revokedAt: null }];
   userLookup = new Map();
+  founderProfile = {
+    _id: founderId, role: "founder", status: "active", sessionVersion: 0,
+    firstName: "Founder", lastName: "Test", username: "founder", email: "founder@example.test",
+    phone: "+15551234567", profilePictureUrl: "https://res.cloudinary.com/test/image/upload/founder.png",
+    profilePicturePublicId: null, createdAt: new Date("2024-01-01T00:00:00.000Z"),
+    save: async function save() { return this; }
+  };
   User.findById = id => {
     if (String(id) !== founderId) {
       return {
@@ -110,10 +118,8 @@ beforeEach(() => {
         session: async () => userLookup.get(String(id)) || null
       };
     }
-    return { select: async () => ({
-      _id: founderId, role, status: "active", sessionVersion: 0,
-      firstName: "Founder", lastName: "Test", username: "founder"
-    }) };
+    founderProfile.role = role;
+    return { select: async () => founderProfile };
   };
   User.findOne = filter => {
     const id = String(filter._id);
@@ -198,7 +204,38 @@ test("active Founder can access a separate Founder session", async () => {
   const { response, body } = await request("/auth/session");
   assert.equal(response.status, 200);
   assert.equal(body.success, true);
-  assert.equal(body.founder.title, "Founder & CEO");
+  assert.equal(body.founder.title, "Founder");
+  assert.equal(body.founder.username, "founder");
+  assert.equal(body.founder.profilePictureUrl, founderProfile.profilePictureUrl);
+});
+
+test("Founder profile returns identity and updates only editable profile fields", async () => {
+  const loaded = await request("/profile");
+  assert.equal(loaded.response.status, 200);
+  assert.equal(loaded.body.profile.username, "founder");
+  assert.equal(loaded.body.profile.profilePictureUrl, founderProfile.profilePictureUrl);
+
+  const updated = await request("/profile", {
+    method: "PATCH", body: { firstName: "Updated", lastName: "Founder", phone: "+15559876543" }
+  });
+  assert.equal(updated.response.status, 200);
+  assert.equal(updated.body.profile.firstName, "Updated");
+  assert.equal(updated.body.profile.phone, "+15559876543");
+
+  const rejected = await request("/profile", { method: "PATCH", body: { username: "impersonator" } });
+  assert.equal(rejected.response.status, 400);
+  assert.equal(founderProfile.username, "founder");
+});
+
+test("Founder profile picture mutation endpoints require CSRF protection", async () => {
+  for (const [path, method, body] of [
+    ["/profile/picture/signature", "POST", { size: 10, type: "image/png", originalName: "avatar.png" }],
+    ["/profile/picture/complete", "POST", { publicId: "invalid" }],
+    ["/profile/picture", "DELETE", undefined]
+  ]) {
+    const { response } = await request(path, { method, body, csrf: false });
+    assert.equal(response.status, 403);
+  }
 });
 
 test("revoked Founder session is rejected server-side", async () => {

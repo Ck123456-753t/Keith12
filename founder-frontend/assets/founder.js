@@ -6,7 +6,7 @@
   const labels = {
     overview: "Executive overview", members: "People & membership", minutes: "Minute intelligence",
     referrals: "Referral network", wallets: "Financial observatory", jobs: "Global work monitor",
-    activity: "Activity & audit", announcements: "CEO communications"
+    activity: "Activity & audit", announcements: "Founder announcements", profile: "My profile"
   };
   const state = { view: "overview", csrf: null, founder: null, membersPage: 1, minutesPage: 1, jobsPage: 1, activityPage: 1, membersQuery: "", membersStatus: "", jobsService: "", jobsStatus: "", activityQuery: "" };
   const esc = value => String(value ?? "").replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
@@ -51,7 +51,24 @@
   }
 
   function pageHead(title, description, action = "") {
-    return `<div class="page-head"><div><p class="eyebrow">PRIMETASK WORKSPACE / FOUNDER &amp; CEO</p><h1>${title}</h1><p>${description}</p></div>${action}</div>`;
+    return `<div class="page-head"><div><p class="eyebrow">PRIMETASK WORKSPACE / FOUNDER${state.founder?.username ? ` @${esc(state.founder.username)}` : ""}</p><h1>${title}</h1><p>${description}</p></div>${action}</div>`;
+  }
+
+  function updateFounderIdentity() {
+    if (!state.founder) return;
+    const displayName = state.founder.username ? `Founder @${state.founder.username}` : "Founder";
+    $("#founderIdentity").textContent = displayName;
+    const avatar = $("#founderAvatar");
+    avatar.replaceChildren();
+    if (state.founder.profilePictureUrl) {
+      const image = document.createElement("img");
+      image.src = state.founder.profilePictureUrl;
+      image.alt = "";
+      avatar.append(image);
+    } else {
+      avatar.textContent = (state.founder.firstName || "F").slice(0, 1).toUpperCase();
+    }
+    avatar.setAttribute("aria-label", `${displayName} profile`);
   }
 
   function panel(title, body, note = "") {
@@ -79,7 +96,7 @@
     const events = result.recentSecurityEvents.map(event => `<div class="list-row"><div><strong>${esc(event.message || event.eventType)}</strong><small>${esc(event.userId?.username || "Platform event")} · ${date(event.createdAt)}</small></div>${badge(event.outcome)}</div>`).join("");
     const walletTotal = m.wallets.reduce((sum, wallet) => sum + wallet.availableCents, 0);
     content.innerHTML = `${pageHead("Executive overview", `Company snapshot · data refreshed ${date(result.generatedAt)}`)}
-      <div class="quote-card"><div class="quote-mark">“</div><div><blockquote>GREAT COMPANIES ARE NOT BUILT BY THOUSANDS, BUT BY THOSE WHO BELIEVED ONCE.</blockquote><small>FOUNDER &amp; CEO MESSAGE</small></div></div>
+      <div class="quote-card"><div class="quote-mark">“</div><div><blockquote>GREAT COMPANIES ARE NOT BUILT BY THOUSANDS, BUT BY THOSE WHO BELIEVED ONCE.</blockquote><small>FOUNDER MESSAGE</small></div></div>
       <div class="metric-grid">
         <article class="metric-card"><div class="metric-top">Registered members <span class="metric-icon">♙</span></div><div class="metric-value">${number(m.totalMembers)}</div><div class="metric-foot">${number(m.newMembersToday)} joined in the last 24 hours</div></article>
         <article class="metric-card"><div class="metric-top">Active members <span class="metric-icon">✓</span></div><div class="metric-value">${number(m.activeMembers)}</div><div class="metric-foot">${number(m.inactiveMembers)} inactive · ${number(m.suspendedMembers)} suspended</div></article>
@@ -241,13 +258,13 @@
   async function renderAnnouncements() {
     const result = await api("/announcements");
     const cards = result.data.map(item => `<article class="announcement-card"><div class="panel-head"><h3>${esc(item.title)}</h3>${badge(item.status)}</div><p>${esc(item.message)}</p><small>Starts ${date(item.startsAt)} · Created ${date(item.createdAt)} · By ${esc(item.createdBy?.username || "Founder")}</small></article>`).join("");
-    content.innerHTML = `${pageHead("CEO communications", "Create a company announcement or review the existing platform announcement archive.", `<button class="button button-primary" id="newAnnouncement">＋ New announcement</button>`)}
+    content.innerHTML = `${pageHead("Founder announcements", "Create a company announcement or review the existing platform announcement archive.", `<button class="button button-primary" id="newAnnouncement">＋ New announcement</button>`)}
       ${panel("Announcement archive", cards || `<div class="empty-state">No announcements recorded yet.</div>`, `${number(result.data.length)} latest records`)}`;
     $("#newAnnouncement").onclick = openAnnouncementModal;
   }
 
   function openAnnouncementModal() {
-    openModal("Create CEO announcement", `<div class="form-stack"><label for="announcementTitle">Title</label><input id="announcementTitle" maxlength="120" required><label for="announcementMessage">Message</label><textarea id="announcementMessage" maxlength="5000" required></textarea><label for="announcementStart">Publish start date (optional)</label><input id="announcementStart" type="datetime-local"><label for="announcementStatus">Status</label><select id="announcementStatus"><option value="published">Publish</option><option value="draft">Save draft</option></select><p class="form-message" role="status"></p><small class="muted">This stores a PlatformAnnouncement. Member delivery/read status and scheduled delivery are not available through this module.</small></div>`, "Save announcement", async node => {
+    openModal("Create Founder announcement", `<div class="form-stack"><label for="announcementTitle">Title</label><input id="announcementTitle" maxlength="120" required><label for="announcementMessage">Message</label><textarea id="announcementMessage" maxlength="5000" required></textarea><label for="announcementStart">Publish start date (optional)</label><input id="announcementStart" type="datetime-local"><label for="announcementStatus">Status</label><select id="announcementStatus"><option value="published">Publish</option><option value="draft">Save draft</option></select><p class="form-message" role="status"></p><small class="muted">This stores a PlatformAnnouncement. Member delivery/read status and scheduled delivery are not available through this module.</small></div>`, "Save announcement", async node => {
       const title = node.querySelector("#announcementTitle").value.trim();
       const message = node.querySelector("#announcementMessage").value.trim();
       if (title.length < 3 || message.length < 10) throw new Error("Title must have at least 3 characters and message at least 10.");
@@ -257,9 +274,116 @@
     });
   }
 
+  async function renderProfile() {
+    const result = await api("/profile");
+    state.founder = result.profile;
+    updateFounderIdentity();
+    const profile = result.profile;
+    const image = profile.profilePictureUrl
+      ? `<img class="profile-preview-image" src="${esc(profile.profilePictureUrl)}" alt="Founder profile picture">`
+      : `<span class="profile-preview-fallback">${esc((profile.firstName || "F").slice(0, 1).toUpperCase())}</span>`;
+    const pictureActions = profile.profilePictureUrl
+      ? `<button class="button" id="removeProfilePicture" type="button">Remove picture</button>`
+      : "";
+    content.innerHTML = `${pageHead("My profile", "Manage your Founder profile and the picture shown in Founder HQ.")}
+      ${panel("Profile picture", `<div class="founder-profile-picture-row"><div class="profile-preview">${image}</div><div class="founder-profile-picture-actions"><label class="button button-primary" for="profilePictureInput">${profile.profilePictureUrl ? "Change picture" : "Upload picture"}</label><input class="visually-hidden" id="profilePictureInput" type="file" accept="image/jpeg,image/png,image/webp"><small class="muted">JPEG, PNG, or WebP · maximum 3 MB</small>${pictureActions}</div></div><p id="profilePictureMessage" class="form-message" role="status" aria-live="polite"></p>`) }
+      ${panel("Founder details", `<form id="founderProfileForm" class="form-stack profile-form">
+        <label for="profileFirstName">First name</label><input id="profileFirstName" name="firstName" maxlength="60" value="${esc(profile.firstName)}" required>
+        <label for="profileLastName">Last name</label><input id="profileLastName" name="lastName" maxlength="60" value="${esc(profile.lastName)}" required>
+        <label for="profilePhone">Phone number</label><input id="profilePhone" name="phone" type="tel" maxlength="25" value="${esc(profile.phone)}" required>
+        <div class="profile-grid"><div class="profile-item"><small>Founder username</small><strong>@${esc(profile.username)}</strong></div><div class="profile-item"><small>Email</small><strong>${esc(profile.email)}</strong></div><div class="profile-item"><small>Account status</small><strong>${esc(profile.status)}</strong></div><div class="profile-item"><small>Founder since</small><strong>${esc(date(profile.createdAt))}</strong></div></div>
+        <p id="founderProfileMessage" class="form-message" role="status" aria-live="polite"></p>
+        <button class="button button-primary" type="submit">Save profile</button>
+      </form>`)}`;
+
+    $("#founderProfileForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const message = $("#founderProfileMessage");
+      const submit = form.querySelector("[type=submit]");
+      submit.disabled = true;
+      message.textContent = "Saving your profile…";
+      message.classList.remove("error");
+      try {
+        const updated = await api("/profile", {
+          method: "PATCH",
+          body: {
+            firstName: form.elements.firstName.value.trim(),
+            lastName: form.elements.lastName.value.trim(),
+            phone: form.elements.phone.value.trim()
+          }
+        });
+        state.founder = updated.profile;
+        updateFounderIdentity();
+        message.textContent = "Founder profile saved.";
+        toast("Profile updated.");
+      } catch (error) {
+        message.textContent = error.message;
+        message.classList.add("error");
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    $("#profilePictureInput").addEventListener("change", async event => {
+      const input = event.currentTarget;
+      const file = input.files?.[0];
+      if (!file) return;
+      const message = $("#profilePictureMessage");
+      message.textContent = "Authorizing your picture upload…";
+      message.classList.remove("error");
+      input.disabled = true;
+      try {
+        const signed = await api("/profile/picture/signature", {
+          method: "POST",
+          body: { size: file.size, type: file.type, originalName: file.name }
+        });
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("api_key", signed.apiKey);
+        formData.append("timestamp", String(signed.params.timestamp));
+        formData.append("public_id", signed.params.public_id);
+        formData.append("overwrite", String(signed.params.overwrite));
+        formData.append("allowed_formats", signed.params.allowed_formats);
+        formData.append("signature", signed.signature);
+        const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(signed.cloudName)}/image/upload`, { method: "POST", body: formData });
+        const uploaded = await response.json().catch(() => ({}));
+        if (!response.ok || !uploaded.public_id) throw new Error(uploaded.error?.message || "The picture upload failed.");
+        const completed = await api("/profile/picture/complete", { method: "POST", body: { publicId: uploaded.public_id } });
+        state.founder.profilePictureUrl = completed.profilePictureUrl;
+        updateFounderIdentity();
+        message.textContent = "Founder profile picture updated.";
+        toast("Profile picture updated.");
+        await renderProfile();
+      } catch (error) {
+        message.textContent = error.message;
+        message.classList.add("error");
+      } finally {
+        input.disabled = false;
+        input.value = "";
+      }
+    });
+
+    const removePicture = $("#removeProfilePicture");
+    if (removePicture) removePicture.addEventListener("click", async () => {
+      removePicture.disabled = true;
+      try {
+        await api("/profile/picture", { method: "DELETE" });
+        state.founder.profilePictureUrl = null;
+        updateFounderIdentity();
+        toast("Profile picture removed.");
+        await renderProfile();
+      } catch (error) {
+        $("#profilePictureMessage").textContent = error.message;
+        $("#profilePictureMessage").classList.add("error");
+        removePicture.disabled = false;
+      }
+    });
+  }
+
   async function render() {
     content.innerHTML = `<div class="loading-state">Loading ${esc(labels[state.view] || "Founder HQ")}…</div>`;
-    const renderers = { overview: renderOverview, members: renderMembers, minutes: renderMinutes, referrals: renderReferrals, wallets: renderWallets, jobs: renderJobs, activity: renderActivity, announcements: renderAnnouncements };
+    const renderers = { overview: renderOverview, members: renderMembers, minutes: renderMinutes, referrals: renderReferrals, wallets: renderWallets, jobs: renderJobs, activity: renderActivity, announcements: renderAnnouncements, profile: renderProfile };
     await (renderers[state.view] || renderOverview)();
   }
 
@@ -285,7 +409,8 @@
       const session = await api("/auth/session");
       state.csrf = session.csrfToken;
       state.founder = session.founder;
-      $("#founderAvatar").textContent = (session.founder.firstName || "F").slice(0, 1).toUpperCase();
+      updateFounderIdentity();
+      $("#founderAvatar").addEventListener("click", () => setView("profile"));
       await render();
     } catch (error) {
       if (!location.pathname.endsWith("login.html")) location.replace("/login.html");

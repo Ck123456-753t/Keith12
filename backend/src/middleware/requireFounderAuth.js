@@ -18,7 +18,7 @@ function createRequireFounderAuth({ UserModel = User, SessionModel = FounderSess
         audience: "primetask-founder-hq"
       });
       const user = await UserModel.findById(payload.sub)
-        .select("_id role status firstName lastName username email sessionVersion");
+        .select("_id role status firstName lastName username email phone profilePictureUrl createdAt sessionVersion");
 
       // The database role, not token claims or an operational-admin role, is authoritative.
       if (!user || user.role !== "founder" || user.status !== "active" ||

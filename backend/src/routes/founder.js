@@ -6,6 +6,7 @@ const jwt = require("jsonwebtoken");
 const crypto = require("node:crypto");
 const rateLimit = require("express-rate-limit");
 const mongoose = require("mongoose");
+const cloudinary = require("cloudinary").v2;
 
 const User = require("../models/User");
 const Membership = require("../models/Membership");
@@ -41,6 +42,7 @@ const deviceAccessService = require("../services/deviceAccessService");
 const router = express.Router();
 const requireFounderAuth = createRequireFounderAuth();
 const SESSION_SECONDS = 8 * 60 * 60;
+const PROFILE_IMAGE_MAX_BYTES = 3 * 1024 * 1024;
 const moneyWallets = [
   { name: "Workspace", model: Wallet, transactionModel: WalletTransaction, balanceField: "availableBalanceCents", pendingField: "pendingEarningsCents" },
   { name: "Transcription", model: TranscriptionWallet, transactionModel: TranscriptionWalletTransaction, balanceField: "availableBalanceCents", pendingField: null },
@@ -48,6 +50,44 @@ const moneyWallets = [
   { name: "Data Entry", model: DataEntryWallet, transactionModel: DataEntryTransaction, balanceField: "availableBalanceCents", pendingField: "reservedBalanceCents" },
   { name: "Marketing rewards", model: MarketingWallet, transactionModel: MarketingWalletTransaction, balanceField: "balanceCents", pendingField: null }
 ];
+
+cloudinary.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET
+});
+
+function cloudinaryReady() {
+  return Boolean(
+    process.env.CLOUDINARY_CLOUD_NAME &&
+    process.env.CLOUDINARY_API_KEY &&
+    process.env.CLOUDINARY_API_SECRET
+  );
+}
+
+async function deleteCloudinaryImage(publicId) {
+  if (!publicId || !cloudinaryReady()) return;
+  try {
+    await cloudinary.uploader.destroy(publicId, { resource_type: "image", invalidate: true });
+  } catch (error) {
+    console.error("Founder profile picture cleanup failed:", error.message);
+  }
+}
+
+function founderProfile(user) {
+  return {
+    id: String(user._id),
+    firstName: user.firstName,
+    lastName: user.lastName,
+    username: user.username,
+    email: user.email,
+    phone: user.phone,
+    role: user.role,
+    status: user.status,
+    profilePictureUrl: user.profilePictureUrl || null,
+    createdAt: user.createdAt || null
+  };
+}
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -159,8 +199,7 @@ router.post("/auth/login", loginLimiter, async (req, res) => {
     });
     const csrfToken = await sendFounderSession(req, res, user);
     return res.json({ success: true, csrfToken, founder: {
-      id: String(user._id), firstName: user.firstName, lastName: user.lastName,
-      username: user.username, email: user.email, title: "Founder & CEO"
+      username: user.username, email: user.email, title: "Founder"
     } });
   } catch (error) {
     console.error("Founder sign-in failed:", error.message);
@@ -173,8 +212,134 @@ router.use(requireFounderAuth);
 router.get("/auth/session", (req, res) => res.json({
   success: true,
   csrfToken: req.cookies?.ptw_founder_csrf || null,
-  founder: { id: String(req.user._id), firstName: req.user.firstName, lastName: req.user.lastName, username: req.user.username, email: req.user.email, title: "Founder & CEO" }
+  founder: { ...founderProfile(req.user), title: "Founder" }
 }));
+
+router.get("/profile", (req, res) => res.json({ success: true, profile: founderProfile(req.user) }));
+
+router.patch("/profile", csrfProtection, async (req, res) => {
+  const allowed = ["firstName", "lastName", "phone"];
+  const submitted = Object.keys(req.body || {});
+  if (!submitted.length || submitted.some(key => !allowed.includes(key))) {
+    return res.status(400).json({ success: false, message: "Only first name, last name, and phone number can be updated here." });
+  }
+
+  const updates = {};
+  for (const key of allowed) {
+    if (!Object.prototype.hasOwnProperty.call(req.body, key)) continue;
+    if (typeof req.body[key] !== "string") {
+      return res.status(400).json({ success: false, message: "Profile fields must be text." });
+    }
+    const value = req.body[key].trim();
+    const max = key === "phone" ? 25 : 60;
+    if (!value || value.length > max) {
+      return res.status(400).json({ success: false, message: `${key} must be provided and no longer than ${max} characters.` });
+    }
+    if (key === "phone" && value.length < 7) {
+      return res.status(400).json({ success: false, message: "Enter a valid phone number." });
+    }
+    updates[key] = value;
+  }
+
+  try {
+    Object.assign(req.user, updates);
+    await req.user.save();
+    return res.json({ success: true, message: "Founder profile updated.", profile: founderProfile(req.user) });
+  } catch (error) {
+    console.error("Founder profile update failed:", error.message);
+    return res.status(500).json({ success: false, message: "Unable to update the Founder profile." });
+  }
+});
+
+router.post("/profile/picture/signature", csrfProtection, (req, res) => {
+  if (!cloudinaryReady()) {
+    return res.status(503).json({ success: false, message: "Profile-picture storage is not configured on the server." });
+  }
+
+  const size = Number(req.body?.size);
+  const originalName = typeof req.body?.originalName === "string" ? req.body.originalName : "";
+  const mimeType = typeof req.body?.type === "string" ? req.body.type.toLowerCase() : "";
+  if (!Number.isSafeInteger(size) || size < 1 || size > PROFILE_IMAGE_MAX_BYTES) {
+    return res.status(400).json({ success: false, message: "Image must be larger than zero bytes and no more than 3 MB." });
+  }
+  if (!new Set(["image/jpeg", "image/png", "image/webp"]).has(mimeType) || !/\.(jpe?g|png|webp)$/i.test(originalName)) {
+    return res.status(400).json({ success: false, message: "Choose a JPEG, PNG, or WebP image." });
+  }
+
+  const timestamp = Math.floor(Date.now() / 1000);
+  const publicId = `primetask-workspace/founder-profiles/${String(req.user._id)}_${crypto.randomUUID()}`;
+  const params = { timestamp, public_id: publicId, overwrite: false, allowed_formats: "jpg,png,webp" };
+  try {
+    const signature = cloudinary.utils.api_sign_request(params, process.env.CLOUDINARY_API_SECRET);
+    return res.json({ success: true, cloudName: process.env.CLOUDINARY_CLOUD_NAME, apiKey: process.env.CLOUDINARY_API_KEY, signature, params });
+  } catch (error) {
+    console.error("Founder profile picture signing failed:", error.message);
+    return res.status(502).json({ success: false, message: "Could not authorize the image upload." });
+  }
+});
+
+router.post("/profile/picture/complete", csrfProtection, async (req, res) => {
+  const publicId = req.body?.publicId;
+  const userId = String(req.user._id);
+  const escapedUserId = userId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const expectedPattern = new RegExp(`^primetask-workspace/founder-profiles/${escapedUserId}_[0-9a-f-]{36}$`, "i");
+  if (typeof publicId !== "string" || !expectedPattern.test(publicId)) {
+    return res.status(400).json({ success: false, message: "Invalid profile-picture asset reference." });
+  }
+  if (!cloudinaryReady()) {
+    return res.status(503).json({ success: false, message: "Profile-picture storage is not configured on the server." });
+  }
+
+  let accepted = false;
+  try {
+    const asset = await cloudinary.api.resource(publicId, { resource_type: "image", type: "upload" });
+    const bytes = Number(asset.bytes);
+    if (
+      asset.public_id !== publicId || asset.resource_type !== "image" || asset.type !== "upload" ||
+      !new Set(["jpg", "jpeg", "png", "webp"]).has(String(asset.format || "").toLowerCase()) ||
+      !Number.isSafeInteger(bytes) || bytes < 1 || bytes > PROFILE_IMAGE_MAX_BYTES ||
+      typeof asset.secure_url !== "string" ||
+      !asset.secure_url.startsWith(`https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/`)
+    ) {
+      return res.status(422).json({ success: false, message: "Cloudinary image verification failed." });
+    }
+
+    const user = await User.findById(userId).select("+profilePicturePublicId");
+    if (!user || user.role !== "founder") {
+      return res.status(404).json({ success: false, message: "Founder account not found." });
+    }
+    const oldPublicId = user.profilePicturePublicId;
+    user.profilePictureUrl = asset.secure_url;
+    user.profilePicturePublicId = asset.public_id;
+    await user.save();
+    accepted = true;
+    await deleteCloudinaryImage(oldPublicId);
+    return res.json({ success: true, message: "Founder profile picture updated.", profilePictureUrl: user.profilePictureUrl });
+  } catch (error) {
+    console.error("Founder profile picture verification failed:", error.message);
+    return res.status(502).json({ success: false, message: "Unable to verify and save the profile picture." });
+  } finally {
+    if (!accepted) await deleteCloudinaryImage(publicId);
+  }
+});
+
+router.delete("/profile/picture", csrfProtection, async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id).select("+profilePicturePublicId");
+    if (!user || user.role !== "founder") {
+      return res.status(404).json({ success: false, message: "Founder account not found." });
+    }
+    const oldPublicId = user.profilePicturePublicId;
+    user.profilePictureUrl = null;
+    user.profilePicturePublicId = null;
+    await user.save();
+    await deleteCloudinaryImage(oldPublicId);
+    return res.json({ success: true, message: "Founder profile picture removed." });
+  } catch (error) {
+    console.error("Founder profile picture removal failed:", error.message);
+    return res.status(500).json({ success: false, message: "Unable to remove the profile picture." });
+  }
+});
 
 router.post("/auth/logout", csrfProtection, async (req, res) => {
   try {

@@ -2,7 +2,7 @@
   "id": "/",
   "name": "PrimeTask Founder HQ",
   "short_name": "Founder HQ",
-  "description": "Secure PrimeTask Workspace Founder and CEO command center.",
+  "description": "Secure PrimeTask Workspace Founder command center.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
