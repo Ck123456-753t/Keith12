@@ -249,7 +249,7 @@ router.get("/users", async (req, res) => {
       if (safeId(query)) filter.$or.push({ _id: query });
     }
     const [users, total] = await Promise.all([
-      User.find(filter).select("firstName lastName username email phone role status emailVerified selectedService referredBy lastLoginAt createdAt").populate("referredBy", "firstName lastName username").sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).lean(),
+      User.find(filter).select("firstName lastName username email phone role status selectedService referredBy lastLoginAt createdAt").populate("referredBy", "firstName lastName username").sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).lean(),
       User.countDocuments(filter)
     ]);
     const ids = users.map(user => user._id);
@@ -264,7 +264,7 @@ router.get("/users", async (req, res) => {
       id: String(user._id), firstName: user.firstName, lastName: user.lastName,
       fullName: [user.firstName, user.lastName].filter(Boolean).join(" "),
       username: user.username, email: user.email, phone: user.phone, status: user.status,
-      emailVerified: Boolean(user.emailVerified), service: user.selectedService || null,
+      service: user.selectedService || null,
       upline: user.referredBy ? { id: String(user.referredBy._id), username: user.referredBy.username, name: [user.referredBy.firstName, user.referredBy.lastName].filter(Boolean).join(" ") } : null,
       lastLoginAt: user.lastLoginAt || null, registeredAt: user.createdAt,
       minutes: minuteByUser.get(String(user._id)) || { availableMinutes: 0, totalPurchasedMinutes: 0, totalSpentMinutes: 0 },
@@ -280,7 +280,7 @@ router.get("/users", async (req, res) => {
 router.get("/users/:id", async (req, res) => {
   if (!safeId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid member ID." });
   try {
-    const user = await User.findOne({ _id: req.params.id, role: "user" }).select("firstName lastName username email phone status emailVerified selectedService referredBy lastLoginAt createdAt updatedAt").populate("referredBy", "firstName lastName username").lean();
+    const user = await User.findOne({ _id: req.params.id, role: "user" }).select("firstName lastName username email phone status selectedService referredBy lastLoginAt createdAt updatedAt").populate("referredBy", "firstName lastName username").lean();
     if (!user) return res.status(404).json({ success: false, message: "Member not found." });
     const [minuteWallet, downlines, activity, jobs, memberships, referralHistory] = await Promise.all([
       TranscriptionMinuteWallet.findOne({ userId: user._id }).lean(),
@@ -292,7 +292,7 @@ router.get("/users/:id", async (req, res) => {
     ]);
     return res.json({ success: true, member: {
       id: String(user._id), firstName: user.firstName, lastName: user.lastName, username: user.username,
-      email: user.email, phone: user.phone, status: user.status, emailVerified: user.emailVerified,
+      email: user.email, phone: user.phone, status: user.status,
       selectedService: user.selectedService, registeredAt: user.createdAt, updatedAt: user.updatedAt, lastLoginAt: user.lastLoginAt,
       upline: user.referredBy || null, downlines, minutes: minuteWallet || { availableMinutes: 0, totalPurchasedMinutes: 0, totalSpentMinutes: 0 },
       jobRecords: { transcriptionSubmissions: jobs[0], noteSubmissions: jobs[1], dataEntrySubmissions: jobs[2], academicApplications: jobs[3] },

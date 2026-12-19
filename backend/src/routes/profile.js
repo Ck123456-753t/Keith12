@@ -16,7 +16,7 @@ cloudinary.config({
 });
 
 const PROFILE_FIELDS =
-  "firstName lastName username email phone role status emailVerified " +
+  "firstName lastName username email phone role status " +
   "selectedService profilePictureUrl referredBy createdAt updatedAt " +
   "marketingEmailOptIn marketingEmailOptInAt bulkEmailUnsubscribedAt";
 
@@ -29,7 +29,6 @@ function publicProfile(user) {
     phone: user.phone,
     role: user.role,
     status: user.status,
-    emailVerified: user.emailVerified,
     marketingEmailOptIn: Boolean(user.marketingEmailOptIn),
     marketingEmailOptInAt: user.marketingEmailOptInAt || null,
     bulkEmailUnsubscribedAt: user.bulkEmailUnsubscribedAt || null,

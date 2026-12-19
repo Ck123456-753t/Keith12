@@ -360,7 +360,6 @@
           "Phone",
           "Role",
           "Status",
-          "Verified",
           "Available USD",
           "Membership",
           "Last login"
@@ -372,7 +371,6 @@
           user.phone || "Not available",
           user.role || "Unknown",
           user.status || "Unknown",
-          user.emailVerified ? "Yes" : "No",
           formatUSD(user.wallet?.availableBalance),
           user.membership
             ? `${user.membership.plan || "Plan"} (${user.membership.status})`

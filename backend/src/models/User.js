@@ -87,11 +87,6 @@ const userSchema = new mongoose.Schema(
       default: "active"
     },
 
-    emailVerified: {
-      type: Boolean,
-      default: false
-    },
-
     marketingEmailOptIn: {
       type: Boolean,
       default: false,
@@ -106,11 +101,6 @@ const userSchema = new mongoose.Schema(
     bulkEmailUnsubscribedAt: {
       type: Date,
       default: null
-    },
-
-    emailVerificationRequired: {
-      type: Boolean,
-      default: false
     },
 
     passwordResetTokenHash: {

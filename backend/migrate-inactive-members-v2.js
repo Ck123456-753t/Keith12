@@ -109,7 +109,6 @@ async function main() {
         phone,
         names,
         role: u.role,
-        emailVerified: u.isVerified === true,
         // Preserve legacy inactivity rather than activating the account.
         status: "suspended"
       });
@@ -177,7 +176,6 @@ async function main() {
         passwordHash,
         role: c.role,
         status: c.status,
-        emailVerified: c.emailVerified,
         profilePictureUrl: null,
         referredBy: null
       }));
@@ -194,7 +192,7 @@ async function main() {
 
       const verified = await User.find({
         username: { $in: [...usernames] }
-      }).select("_id username email role status emailVerified").session(session).lean();
+      }).select("_id username email role status").session(session).lean();
 
       assert(verified.length === candidates.length,
         "Post-import account count mismatch.");

@@ -97,7 +97,6 @@ function consentEligibleFilter() {
   return {
     marketingEmailOptIn: true,
     bulkEmailUnsubscribedAt: null,
-    emailVerified: true,
     email: { $type: "string", $regex: validEmail }
   };
 }

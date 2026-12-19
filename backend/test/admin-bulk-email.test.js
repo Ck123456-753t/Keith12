@@ -71,7 +71,6 @@ function makePreviewQuery() {
         if (filter.status === "inactive" && user.status !== "inactive") return false;
         if (filter.status?.$in && !filter.status.$in.includes(user.status)) return false;
         if (filter.marketingEmailOptIn && !user.marketingEmailOptIn) return false;
-        if (filter.emailVerified && !user.emailVerified) return false;
         if (filter.bulkEmailUnsubscribedAt === null && user.bulkEmailUnsubscribedAt) return false;
         return true;
       });
@@ -122,9 +121,9 @@ before(async () => {
 
 beforeEach(() => {
   users = [
-    { _id: "507f1f77bcf86cd799439021", email: "  Member@example.com ", firstName: "Member", lastName: "One", status: "active", role: "user", marketingEmailOptIn: true, emailVerified: true, bulkEmailUnsubscribedAt: null },
-    { _id: "507f1f77bcf86cd799439022", email: "member@example.com", firstName: "Member", lastName: "Duplicate", status: "active", role: "user", marketingEmailOptIn: true, emailVerified: true, bulkEmailUnsubscribedAt: null },
-    { _id: "507f1f77bcf86cd799439023", email: "inactive@example.com", firstName: "Inactive", lastName: "Member", status: "inactive", role: "user", marketingEmailOptIn: true, emailVerified: true, bulkEmailUnsubscribedAt: null }
+    { _id: "507f1f77bcf86cd799439021", email: "  Member@example.com ", firstName: "Member", lastName: "One", status: "active", role: "user", marketingEmailOptIn: true, bulkEmailUnsubscribedAt: null },
+    { _id: "507f1f77bcf86cd799439022", email: "member@example.com", firstName: "Member", lastName: "Duplicate", status: "active", role: "user", marketingEmailOptIn: true, bulkEmailUnsubscribedAt: null },
+    { _id: "507f1f77bcf86cd799439023", email: "inactive@example.com", firstName: "Inactive", lastName: "Member", status: "inactive", role: "user", marketingEmailOptIn: true, bulkEmailUnsubscribedAt: null }
   ];
   previewDocument = null;
   campaigns = [];
@@ -210,7 +209,7 @@ test("preview validates audience and role checks are based on the authenticated 
   assert.equal((await request("/api/admin/bulk-email/preview?audience=bad", { role: "admin" })).response.status, 400);
 });
 
-test("preview deduplicates email addresses and returns fresh token and counts", async () => {
+test("preview accepts opted-in addresses and deduplicates recipients", async () => {
   const { response, body } = await request("/api/admin/bulk-email/preview?audience=active", { role: "admin" });
   assert.equal(response.status, 200);
   assert.equal(body.preview.eligibleCount, 1);

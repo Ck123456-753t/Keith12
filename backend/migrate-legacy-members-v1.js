@@ -276,7 +276,6 @@ async function main() {
           passwordHash: String(source.password),
           role: source.role,
           status: "active",
-          emailVerified: source.isVerified === true,
           profilePictureUrl: null,
           selectedService: null,
           referredBy: null,

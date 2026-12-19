@@ -8,7 +8,6 @@
     "/auth/login.html",
     "/auth/register.html",
     "/auth/reset-password.html",
-    "/auth/verify-email.html",
     "/contact.html",
     "/dashboard/announcements.html",
     "/dashboard/chat.html",

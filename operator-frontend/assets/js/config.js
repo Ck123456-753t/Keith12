@@ -76,8 +76,6 @@
   const resolvedApiBase = window.PTW_API_BASE;
   window.PTW_AUTH_API_REGISTER = `${resolvedApiBase}/auth/register`;
   window.PTW_AUTH_API_LOGIN = `${resolvedApiBase}/auth/login`;
-  window.PTW_AUTH_API_VERIFY_EMAIL = `${resolvedApiBase}/auth/verify-email`;
-  window.PTW_AUTH_API_RESEND_VERIFICATION = `${resolvedApiBase}/auth/resend-verification`;
   window.PTW_AUTH_API_ME = `${resolvedApiBase}/auth/me`;
   window.PTW_AUTH_API_LOGOUT = `${resolvedApiBase}/auth/logout`;
 

@@ -363,7 +363,6 @@ function renderProfile(user) {
   addField("Selected service", displayService(user.selectedService));
   addField("Account status", user.status || "Unknown");
   addField("Account role", user.role || "Member");
-  addField("Email verification", user.emailVerified ? "Verified" : "Not verified");
   addField("Date joined", formatDate(user.createdAt));
   addField("Display currency", "USD");
 }

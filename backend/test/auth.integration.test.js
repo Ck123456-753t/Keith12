@@ -17,22 +17,12 @@ const passwordResetEmailService = require("../src/services/passwordResetEmailSer
 const testUri = process.env.PTW_TEST_MONGODB_URI;
 const enabled = Boolean(testUri);
 
-const emailVerificationService = require("../src/services/emailVerificationService");
-let deliveredOtp = null;
-const originalVerificationSender = emailVerificationService.sendVerificationEmail;
-emailVerificationService.sendVerificationEmail = async ({ code }) => {
-  deliveredOtp = code;
-  return true;
-};
-
 // Never sign integration-test tokens with the production secret.
 process.env.JWT_SECRET =
   process.env.PTW_TEST_JWT_SECRET ||
   "ptw-v3-integration-test-secret-only";
 
 const User = require("../src/models/User");
-const EmailVerification = require("../src/models/EmailVerification");
-const EmailVerificationThrottle = require("../src/models/EmailVerificationThrottle");
 const SecurityEvent = require("../src/models/SecurityEvent");
 const SecurityEventChain = require("../src/models/SecurityEventChain");
 const Device = require("../src/models/Device");
@@ -83,22 +73,6 @@ async function registerUser(overrides = {}) {
     method: "POST",
     body: JSON.stringify(registration(overrides))
   });
-}
-
-async function registerAndVerify(overrides = {}) {
-  const details = registration(overrides);
-  const registered = await registerUser(overrides);
-  assert.equal(registered.response.status, 201);
-  assert.match(deliveredOtp || "", /^\d{6}$/);
-
-  const verified = await request("/api/auth/verify-email", {
-    method: "POST",
-    body: JSON.stringify({ email: details.email, code: deliveredOtp })
-  });
-
-  assert.equal(verified.response.status, 200);
-  assert.equal(verified.body.success, true);
-  return registered;
 }
 
 async function loginUser(identifier, password = "TestPassword!123", cookie = "") {
@@ -175,8 +149,6 @@ before(async () => {
   });
 
   await User.init();
-  await EmailVerification.init();
-  await EmailVerificationThrottle.init();
   await SecurityEvent.init();
   await SecurityEventChain.init();
   await Device.init();
@@ -206,9 +178,6 @@ beforeEach(async () => {
 
   if (enabled && mongoose.connection.readyState === 1) {
     await User.deleteMany({});
-    await EmailVerification.deleteMany({});
-    await EmailVerificationThrottle.deleteMany({});
-    deliveredOtp = null;
     await SecurityEvent.deleteMany({});
     await SecurityEventChain.deleteMany({});
     await Device.deleteMany({});
@@ -218,7 +187,6 @@ beforeEach(async () => {
 });
 
 after(async () => {
-  emailVerificationService.sendVerificationEmail = originalVerificationSender;
   if (server) {
     await new Promise(resolve => server.close(resolve));
   }
@@ -237,80 +205,44 @@ test("registration creates a user without exposing the password hash", {
   assert.equal(body.success, true);
   assert.equal(body.user.username, "test_worker");
   assert.equal(Object.hasOwn(body.user, "passwordHash"), false);
+  assert.equal(Object.hasOwn(body.user, "emailVerified"), false);
+  assert.equal(Object.hasOwn(body, "verificationRequired"), false);
 });
 
-test("unverified registration cannot log in or register a device", {
+test("registration can log in immediately without email verification", {
   skip: !enabled
 }, async () => {
   const registered = await registerUser();
   assert.equal(registered.response.status, 201);
-  assert.equal(registered.body.verificationRequired, true);
 
   const account = await User.findOne({ username: "test_worker" });
   assert.ok(account);
-  assert.equal(account.emailVerified, false);
-  assert.equal(account.emailVerificationRequired, true);
-
-  const login = await loginUser("test_worker");
-  assert.equal(login.response.status, 403);
-  assert.equal(login.body.code, "EMAIL_NOT_VERIFIED");
-
-  assert.equal(await Device.countDocuments({}), 0);
-  assert.equal(await DeviceRegistration.countDocuments({}), 0);
-  assert.equal(await DeviceTransferRequest.countDocuments({}), 0);
-  assert.equal(login.response.headers.getSetCookie().some(
-    value => value.startsWith("ptw_session=")
-  ), false);
-});
-
-test("valid email OTP verifies the account and cannot be reused", {
-  skip: !enabled
-}, async () => {
-  const registered = await registerUser();
-  assert.equal(registered.response.status, 201);
-
-  const code = deliveredOtp;
-  assert.match(code || "", /^\d{6}$/);
-
-  const verified = await request("/api/auth/verify-email", {
-    method: "POST",
-    body: JSON.stringify({ email: "worker@example.test", code })
-  });
-
-  assert.equal(verified.response.status, 200);
-  assert.equal(verified.body.success, true);
-
-  const account = await User.findOne({ username: "test_worker" });
-  assert.equal(account.emailVerified, true);
-
-  const replay = await request("/api/auth/verify-email", {
-    method: "POST",
-    body: JSON.stringify({ email: "worker@example.test", code })
-  });
-
-  assert.equal(replay.response.status, 400);
+  assert.equal(User.schema.path("emailVerified"), undefined);
+  assert.equal(User.schema.path("emailVerificationRequired"), undefined);
 
   const login = await loginUser("test_worker");
   assert.equal(login.response.status, 200);
+  assert.equal(login.body.success, true);
+  assert.equal(await Device.countDocuments({}), 1);
+  assert.equal(await DeviceRegistration.countDocuments({ status: "active" }), 1);
+  assert.equal(await DeviceTransferRequest.countDocuments({}), 0);
+  assert.equal(login.response.headers.getSetCookie().some(
+    value => value.startsWith("ptw_session=")
+  ), true);
 });
 
-test("incorrect email OTP is rejected", {
+test("email verification endpoints are no longer registered", {
   skip: !enabled
 }, async () => {
-  await registerUser();
+  for (const path of ["/api/auth/verify-email", "/api/auth/resend-verification"]) {
+    const response = await fetch(baseUrl + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "worker@example.test", code: "123456" })
+    });
 
-  const result = await request("/api/auth/verify-email", {
-    method: "POST",
-    body: JSON.stringify({
-      email: "worker@example.test",
-      code: deliveredOtp === "000000" ? "000001" : "000000"
-    })
-  });
-
-  assert.equal(result.response.status, 400);
-
-  const account = await User.findOne({ username: "test_worker" });
-  assert.equal(account.emailVerified, false);
+    assert.equal(response.status, 404, `${path} should not exist`);
+  }
 });
 
 test("duplicate email or username is rejected", {
@@ -340,7 +272,7 @@ test("invalid registration input is rejected", {
 test("valid login creates a session and /me returns the account", {
   skip: !enabled
 }, async () => {
-  await registerAndVerify();
+  await registerUser();
 
   const pictureUrl =
     "https://res.cloudinary.com/example/image/upload/test-profile.jpg";
@@ -394,7 +326,7 @@ test("valid login creates a session and /me returns the account", {
 test("same registered browser can log in repeatedly", {
   skip: !enabled
 }, async () => {
-  await registerAndVerify();
+  await registerUser();
 
   const first = await loginUser("test_worker");
   assert.equal(first.response.status, 200);
@@ -416,7 +348,7 @@ test("same registered browser can log in repeatedly", {
 test("a second browser is blocked and creates an admin-review transfer request", {
   skip: !enabled
 }, async () => {
-  await registerAndVerify();
+  await registerUser();
 
   const original = await loginUser("test_worker");
   assert.equal(original.response.status, 200);
@@ -468,7 +400,7 @@ test("a second browser is blocked and creates an admin-review transfer request",
 test("a revoked device cannot silently register a replacement browser", {
   skip: !enabled
 }, async () => {
-  await registerAndVerify();
+  await registerUser();
 
   const original = await loginUser("test_worker");
   assert.equal(original.response.status, 200);
@@ -588,7 +520,7 @@ test("session endpoint rejects missing and invalid cookies", {
 test("logout records an event and clears the session cookie", {
   skip: !enabled
 }, async () => {
-  await registerAndVerify();
+  await registerUser();
 
   const login = await loginUser("test_worker");
   assert.equal(login.response.status, 200);
@@ -618,7 +550,7 @@ test("logout records an event and clears the session cookie", {
 test("ordinary user cannot access admin user management", {
   skip: !enabled
 }, async () => {
-  await registerAndVerify();
+  await registerUser();
 
   const login = await loginUser("test_worker");
   assert.equal(login.response.status, 200);
@@ -655,7 +587,7 @@ test("password recovery returns a generic response for unknown emails", {
 test("password reset is single-use and invalidates existing sessions", {
   skip: !enabled
 }, async () => {
-  const registered = await registerAndVerify();
+  const registered = await registerUser();
   assert.equal(registered.response.status, 201);
 
   const login = await loginUser("test_worker");
@@ -753,7 +685,7 @@ test("password reset is single-use and invalidates existing sessions", {
 test("expired password reset token is rejected without changing the password", {
   skip: !enabled
 }, async () => {
-  const registered = await registerAndVerify();
+  const registered = await registerUser();
   assert.equal(registered.response.status, 201);
 
   const rawToken = crypto.randomBytes(32).toString("hex");

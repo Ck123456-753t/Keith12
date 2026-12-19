@@ -273,23 +273,6 @@ input:focus{border-color:var(--blue2);box-shadow:0 0 0 3px #2379ee24}
 
       const result = await response.json().catch(() => ({}));
 
-      if (!response.ok && result.code === "EMAIL_NOT_VERIFIED") {
-        showMessage(
-          result.message || "Verify your email address before signing in."
-        );
-
-        const verificationLink = document.createElement("a");
-        verificationLink.href = "/auth/verify-email.html";
-        verificationLink.textContent = "Verify your email";
-        verificationLink.style.display = "inline-block";
-        verificationLink.style.marginTop = "8px";
-        verificationLink.style.color = "#9bc4ff";
-        verificationLink.style.fontWeight = "850";
-        message.appendChild(document.createElement("br"));
-        message.appendChild(verificationLink);
-        return;
-      }
-
       if (!response.ok) {
         throw new Error(result.message || result.error || "Login failed. Check your credentials and try again.");
       }

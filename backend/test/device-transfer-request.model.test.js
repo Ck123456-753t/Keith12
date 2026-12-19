@@ -132,7 +132,7 @@ test("preserves account and device transfer history indexes", () => {
   assert.ok(hasIndex({ oldDeviceId: 1, createdAt: -1 }));
 });
 
-test("does not define email verification tokens or expiry fields", () => {
+test("does not define authentication tokens or expiry fields", () => {
   const fields = DeviceTransferRequest.schema.paths;
 
   assert.equal(fields.tokenHash, undefined);

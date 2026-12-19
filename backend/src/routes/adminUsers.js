@@ -53,7 +53,6 @@ function safeUser(user) {
     selectedService: user.selectedService || null,
     role: user.role,
     status: user.status,
-    emailVerified: Boolean(user.emailVerified),
     sponsor: user.referredBy ? {
       id: String(user.referredBy._id || user.referredBy),
       username: user.referredBy.username || null,
@@ -103,7 +102,7 @@ router.get("/", async (req, res) => {
     const [users, total] = await Promise.all([
       User.find(filter)
         .select(
-          "firstName lastName username email phone role status emailVerified selectedService referredBy lastLoginAt createdAt updatedAt"
+          "firstName lastName username email phone role status selectedService referredBy lastLoginAt createdAt updatedAt"
         )
         .populate("referredBy", "username firstName lastName")
         .sort({ createdAt: -1, _id: -1 })
@@ -361,7 +360,7 @@ router.get("/:id", async (req, res) => {
 
     const user = await User.findById(req.params.id)
       .select(
-        "firstName lastName username email phone profilePictureUrl selectedService referredBy role status emailVerified lastLoginAt createdAt updatedAt"
+        "firstName lastName username email phone profilePictureUrl selectedService referredBy role status lastLoginAt createdAt updatedAt"
       )
       .populate("referredBy", "username firstName lastName email")
       .lean();
