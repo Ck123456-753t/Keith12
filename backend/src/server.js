@@ -15,6 +15,7 @@ const {
 } = require("./middleware/portalAccess");
 
 const authRoutes = require("./routes/auth");
+const founderRoutes = require("./routes/founder");
 const profileRoutes = require("./routes/profile");
 const chatRoutes = require("./routes/chat");
 const notificationsRoutes = require("./routes/notifications");
@@ -139,7 +140,8 @@ const allowedFrontendOrigins = (
 for (const portalOrigin of [
   "https://primetaskworkspace.com",
   "https://www.primetaskworkspace.com",
-  "https://operator.primetaskworkspace.com"
+  "https://operator.primetaskworkspace.com",
+  "https://founder.primetaskworkspace.com"
 ]) {
   if (!allowedFrontendOrigins.includes(portalOrigin)) allowedFrontendOrigins.push(portalOrigin);
 }
@@ -215,6 +217,7 @@ const authLimiter = rateLimit({
 });
 
 app.use("/api/auth", authLimiter, authRoutes);
+app.use("/api/founder", founderRoutes);
 // Canonical versioned API plus the unversioned path used by the existing adapter.
 app.use("/api/v1/ai", aiRoutes);
 app.use("/api/ai", aiRoutes);

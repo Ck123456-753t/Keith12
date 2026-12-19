@@ -1,0 +1,619 @@
+"use strict";
+
+const express = require("express");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+const crypto = require("node:crypto");
+const rateLimit = require("express-rate-limit");
+const mongoose = require("mongoose");
+
+const User = require("../models/User");
+const Membership = require("../models/Membership");
+const TranscriptionMinuteWallet = require("../models/TranscriptionMinuteWallet");
+const TranscriptionMinuteTransaction = require("../models/TranscriptionMinuteTransaction");
+const Wallet = require("../models/Wallet");
+const WalletTransaction = require("../models/WalletTransaction");
+const TranscriptionWallet = require("../models/TranscriptionWallet");
+const TranscriptionWalletTransaction = require("../models/TranscriptionWalletTransaction");
+const NotesWallet = require("../models/NotesWallet");
+const NotesTransaction = require("../models/NotesTransaction");
+const DataEntryWallet = require("../models/DataEntryWallet");
+const DataEntryTransaction = require("../models/DataEntryTransaction");
+const MarketingWallet = require("../models/MarketingWallet");
+const MarketingWalletTransaction = require("../models/MarketingWalletTransaction");
+const TranscriptionJob = require("../models/TranscriptionJob");
+const TranscriptionSubmission = require("../models/TranscriptionSubmission");
+const AcademicJob = require("../models/AcademicJob");
+const AcademicApplication = require("../models/AcademicApplication");
+const NotesTask = require("../models/NotesTask");
+const NotesSubmission = require("../models/NotesSubmission");
+const DataEntryOrder = require("../models/DataEntryOrder");
+const DataEntrySubmission = require("../models/DataEntrySubmission");
+const SecurityEvent = require("../models/SecurityEvent");
+const FounderAuditLog = require("../models/FounderAuditLog");
+const FounderSession = require("../models/FounderSession");
+const FounderReferralHistory = require("../models/FounderReferralHistory");
+const PlatformAnnouncement = require("../models/PlatformAnnouncement");
+const securityEventChain = require("../services/securityEventChainService");
+const { COOKIE_NAME, createRequireFounderAuth, csrfProtection } = require("../middleware/requireFounderAuth");
+const deviceAccessService = require("../services/deviceAccessService");
+
+const router = express.Router();
+const requireFounderAuth = createRequireFounderAuth();
+const SESSION_SECONDS = 8 * 60 * 60;
+const moneyWallets = [
+  { name: "Workspace", model: Wallet, transactionModel: WalletTransaction, balanceField: "availableBalanceCents", pendingField: "pendingEarningsCents" },
+  { name: "Transcription", model: TranscriptionWallet, transactionModel: TranscriptionWalletTransaction, balanceField: "availableBalanceCents", pendingField: null },
+  { name: "Note-taking", model: NotesWallet, transactionModel: NotesTransaction, balanceField: "availableBalanceCents", pendingField: "reservedBalanceCents" },
+  { name: "Data Entry", model: DataEntryWallet, transactionModel: DataEntryTransaction, balanceField: "availableBalanceCents", pendingField: "reservedBalanceCents" },
+  { name: "Marketing rewards", model: MarketingWallet, transactionModel: MarketingWalletTransaction, balanceField: "balanceCents", pendingField: null }
+];
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 8,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { success: false, message: "Too many Founder sign-in attempts. Try again later." }
+});
+
+function cookieOptions(req, maxAge) {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/",
+    ...(Number.isFinite(maxAge) ? { maxAge } : {})
+  };
+}
+
+function clean(value, max = 1000) {
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+function pageParams(query) {
+  const page = Math.max(1, Number.parseInt(query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, Number.parseInt(query.limit, 10) || 25));
+  return { page, limit, skip: (page - 1) * limit };
+}
+
+function safeId(id) {
+  return mongoose.isValidObjectId(id);
+}
+
+async function audit(req, data, session) {
+  const [entry] = await FounderAuditLog.create([{
+    actorUserId: req.user?._id || null,
+    targetUserId: data.targetUserId || null,
+    action: data.action,
+    reason: data.reason || "",
+    before: data.before || null,
+    after: data.after || null,
+    metadata: data.metadata || null,
+    ipAddress: String(req.ip || "").slice(0, 100) || null,
+    userAgent: String(req.get("user-agent") || "").slice(0, 1000) || null
+  }], { session });
+  return entry;
+}
+
+async function sendFounderSession(req, res, user) {
+  const tokenId = crypto.randomUUID();
+  const expiresAt = new Date(Date.now() + SESSION_SECONDS * 1000);
+  await FounderSession.create({
+    founderId: user._id,
+    tokenId,
+    expiresAt,
+    ipAddress: String(req.ip || "").slice(0, 100) || null,
+    userAgent: String(req.get("user-agent") || "").slice(0, 1000) || null
+  });
+  const token = jwt.sign(
+    { sub: String(user._id), sv: Number(user.sessionVersion || 0), jti: tokenId },
+    process.env.JWT_SECRET,
+    { expiresIn: SESSION_SECONDS, issuer: "primetask-founder-hq", audience: "primetask-founder-hq" }
+  );
+  const csrf = crypto.randomBytes(32).toString("base64url");
+  res.cookie(COOKIE_NAME, token, cookieOptions(req, SESSION_SECONDS * 1000));
+  res.cookie("ptw_founder_csrf", csrf, { ...cookieOptions(req, SESSION_SECONDS * 1000), httpOnly: false });
+  return csrf;
+}
+
+router.post("/auth/login", loginLimiter, async (req, res) => {
+  const identifier = clean(req.body?.identifier, 254).toLowerCase();
+  const password = req.body?.password;
+  if (!identifier || typeof password !== "string" || password.length > 72) {
+    return res.status(400).json({ success: false, message: "Enter your Founder username or email and password." });
+  }
+
+  try {
+    const user = await User.findOne({ $or: [{ email: identifier }, { username: identifier }] }).select("+passwordHash");
+    const matches = user ? await bcrypt.compare(password, user.passwordHash) : false;
+    if (!user || !matches || user.role !== "founder" || user.status !== "active") {
+      await securityEventChain.recordSecurityEvent({
+        eventType: "login_failed", severity: "warning", outcome: "denied",
+        userId: user?._id || null, ipAddress: req.ip || null,
+        userAgent: String(req.get("user-agent") || "").slice(0, 1000) || null,
+        method: req.method, path: req.path, statusCode: 401,
+        message: "Founder HQ sign-in rejected."
+      }).catch(error => console.error("Founder login audit failed:", error.message));
+      return res.status(401).json({ success: false, message: "Invalid Founder sign-in details." });
+    }
+
+    const deviceAccess = await deviceAccessService.authorizeLoginDevice(req, res, user);
+    if (!deviceAccess.allowed) {
+      return res.status(deviceAccess.status || 403).json({
+        success: false,
+        code: deviceAccess.code || "DEVICE_ACCESS_DENIED",
+        message: deviceAccess.message || "This browser is not authorized."
+      });
+    }
+
+    await securityEventChain.recordSecurityEvent({
+      eventType: "login_success", severity: "info", outcome: "success", userId: user._id,
+      ipAddress: req.ip || null, userAgent: String(req.get("user-agent") || "").slice(0, 1000) || null,
+      method: req.method, path: req.path, statusCode: 200, message: "Founder signed in to Founder HQ."
+    });
+    await FounderAuditLog.create({
+      actorUserId: user._id, action: "founder.login", reason: "Founder HQ sign-in",
+      ipAddress: String(req.ip || "").slice(0, 100) || null,
+      userAgent: String(req.get("user-agent") || "").slice(0, 1000) || null
+    });
+    const csrfToken = await sendFounderSession(req, res, user);
+    return res.json({ success: true, csrfToken, founder: {
+      id: String(user._id), firstName: user.firstName, lastName: user.lastName,
+      username: user.username, email: user.email, title: "Founder & CEO"
+    } });
+  } catch (error) {
+    console.error("Founder sign-in failed:", error.message);
+    return res.status(503).json({ success: false, message: "Founder sign-in is temporarily unavailable." });
+  }
+});
+
+router.use(requireFounderAuth);
+
+router.get("/auth/session", (req, res) => res.json({
+  success: true,
+  csrfToken: req.cookies?.ptw_founder_csrf || null,
+  founder: { id: String(req.user._id), firstName: req.user.firstName, lastName: req.user.lastName, username: req.user.username, email: req.user.email, title: "Founder & CEO" }
+}));
+
+router.post("/auth/logout", csrfProtection, async (req, res) => {
+  try {
+    const payload = jwt.verify(req.cookies[COOKIE_NAME], process.env.JWT_SECRET, {
+      issuer: "primetask-founder-hq", audience: "primetask-founder-hq"
+    });
+    await FounderSession.updateOne(
+      { founderId: req.user._id, tokenId: payload.jti, revokedAt: null },
+      { $set: { revokedAt: new Date(), revokedReason: "Founder sign-out" } }
+    );
+    await securityEventChain.recordSecurityEvent({
+      eventType: "logout", severity: "info", outcome: "success", userId: req.user._id,
+      ipAddress: req.ip || null, userAgent: String(req.get("user-agent") || "").slice(0, 1000) || null,
+      method: req.method, path: req.path, statusCode: 200, message: "Founder signed out of Founder HQ."
+    });
+    await audit(req, { action: "founder.logout", reason: "Founder HQ sign-out" });
+  } catch (error) {
+    console.error("Founder logout audit failed:", error.message);
+    return res.status(503).json({ success: false, message: "Sign-out could not be recorded. Try again." });
+  }
+  res.clearCookie(COOKIE_NAME, cookieOptions(req));
+  res.clearCookie("ptw_founder_csrf", cookieOptions(req));
+  return res.json({ success: true });
+});
+
+router.get("/dashboard", async (req, res) => {
+  try {
+    const sinceDay = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const sinceWeek = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const jobModels = [
+      ["transcription", TranscriptionJob], ["academic-writing", AcademicJob],
+      ["note-taking", NotesTask], ["data-entry", DataEntryOrder]
+    ];
+    const [totalMembers, activeMembers, inactiveMembers, suspendedMembers, newMembersToday,
+      recentMembers, minuteTotals, ...serviceResults] = await Promise.all([
+      User.countDocuments({ role: "user" }),
+      User.countDocuments({ role: "user", status: "active" }),
+      User.countDocuments({ role: "user", status: "inactive" }),
+      User.countDocuments({ role: "user", status: "suspended" }),
+      User.countDocuments({ role: "user", createdAt: { $gte: sinceDay } }),
+      User.find({ role: "user" }).select("firstName lastName username status createdAt lastLoginAt selectedService").sort({ createdAt: -1 }).limit(8).lean(),
+      TranscriptionMinuteWallet.aggregate([{ $group: { _id: null, available: { $sum: "$availableMinutes" }, purchased: { $sum: "$totalPurchasedMinutes" }, spent: { $sum: "$totalSpentMinutes" } } }]),
+      ...jobModels.map(async ([service, Model]) => ({ service, total: await Model.countDocuments({}), statuses: await Model.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]) }))
+    ]);
+    const wallets = await Promise.all(moneyWallets.map(async service => {
+      const [totals] = await service.model.aggregate([{ $group: { _id: null, availableCents: { $sum: `$${service.balanceField}` }, pendingCents: service.pendingField ? { $sum: `$${service.pendingField}` } : { $sum: { $literal: 0 } } } }]);
+      return { service: service.name, availableCents: Number(totals?.availableCents || 0), pendingCents: Number(totals?.pendingCents || 0) };
+    }));
+    const serviceJobs = serviceResults.map(item => ({ service: item.service, total: item.total, statuses: item.statuses }));
+    const totalJobs = serviceJobs.reduce((sum, item) => sum + item.total, 0);
+    const weeklyMembers = await User.countDocuments({ role: "user", createdAt: { $gte: sinceWeek } });
+    const recentSecurityEvents = await SecurityEvent.find({ createdAt: { $gte: sinceWeek } }).sort({ createdAt: -1 }).limit(8).select("eventType outcome severity message createdAt userId").populate("userId", "username firstName lastName").lean();
+    return res.json({ success: true, generatedAt: new Date().toISOString(), metrics: {
+      totalMembers, activeMembers, inactiveMembers, suspendedMembers, newMembersToday,
+      newMembersThisWeek: weeklyMembers, totalJobs, minuteBalance: minuteTotals[0] || { available: 0, purchased: 0, spent: 0 }, wallets, serviceJobs
+    }, recentMembers, recentSecurityEvents });
+  } catch (error) {
+    console.error("Founder dashboard query failed:", error.message);
+    return res.status(503).json({ success: false, message: "Founder dashboard data is temporarily unavailable." });
+  }
+});
+
+router.get("/users", async (req, res) => {
+  try {
+    const { page, limit, skip } = pageParams(req.query);
+    const filter = { role: "user" };
+    if (["active", "inactive", "suspended"].includes(req.query.status)) filter.status = req.query.status;
+    const query = clean(req.query.q, 120);
+    if (query) {
+      const regex = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+      filter.$or = [{ firstName: regex }, { lastName: regex }, { username: regex }, { email: regex }];
+      if (safeId(query)) filter.$or.push({ _id: query });
+    }
+    const [users, total] = await Promise.all([
+      User.find(filter).select("firstName lastName username email phone role status emailVerified selectedService referredBy lastLoginAt createdAt").populate("referredBy", "firstName lastName username").sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).lean(),
+      User.countDocuments(filter)
+    ]);
+    const ids = users.map(user => user._id);
+    const [minutes, memberships] = await Promise.all([
+      TranscriptionMinuteWallet.find({ userId: { $in: ids } }).select("userId availableMinutes totalPurchasedMinutes totalSpentMinutes").lean(),
+      Membership.find({ userId: { $in: ids } }).select("userId status planKey startsAt expiresAt").sort({ createdAt: -1 }).lean()
+    ]);
+    const minuteByUser = new Map(minutes.map(row => [String(row.userId), row]));
+    const membershipByUser = new Map();
+    for (const record of memberships) if (!membershipByUser.has(String(record.userId))) membershipByUser.set(String(record.userId), record);
+    const data = users.map(user => ({
+      id: String(user._id), firstName: user.firstName, lastName: user.lastName,
+      fullName: [user.firstName, user.lastName].filter(Boolean).join(" "),
+      username: user.username, email: user.email, phone: user.phone, status: user.status,
+      emailVerified: Boolean(user.emailVerified), service: user.selectedService || null,
+      upline: user.referredBy ? { id: String(user.referredBy._id), username: user.referredBy.username, name: [user.referredBy.firstName, user.referredBy.lastName].filter(Boolean).join(" ") } : null,
+      lastLoginAt: user.lastLoginAt || null, registeredAt: user.createdAt,
+      minutes: minuteByUser.get(String(user._id)) || { availableMinutes: 0, totalPurchasedMinutes: 0, totalSpentMinutes: 0 },
+      membership: membershipByUser.get(String(user._id)) || null
+    }));
+    return res.json({ success: true, data, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
+  } catch (error) {
+    console.error("Founder member directory failed:", error.message);
+    return res.status(503).json({ success: false, message: "Member directory is temporarily unavailable." });
+  }
+});
+
+router.get("/users/:id", async (req, res) => {
+  if (!safeId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid member ID." });
+  try {
+    const user = await User.findOne({ _id: req.params.id, role: "user" }).select("firstName lastName username email phone status emailVerified selectedService referredBy lastLoginAt createdAt updatedAt").populate("referredBy", "firstName lastName username").lean();
+    if (!user) return res.status(404).json({ success: false, message: "Member not found." });
+    const [minuteWallet, downlines, activity, jobs, memberships, referralHistory] = await Promise.all([
+      TranscriptionMinuteWallet.findOne({ userId: user._id }).lean(),
+      User.find({ role: "user", referredBy: user._id }).select("firstName lastName username createdAt").sort({ createdAt: -1 }).limit(100).lean(),
+      FounderAuditLog.find({ targetUserId: user._id }).sort({ createdAt: -1 }).limit(50).populate("actorUserId", "firstName lastName username").lean(),
+      Promise.all([TranscriptionSubmission.countDocuments({ userId: user._id }), NotesSubmission.countDocuments({ userId: user._id }), DataEntrySubmission.countDocuments({ userId: user._id }), AcademicApplication.countDocuments({ userId: user._id })]),
+      Membership.find({ userId: user._id }).sort({ createdAt: -1 }).limit(10).lean(),
+      FounderReferralHistory.find({ memberId: user._id }).sort({ createdAt: -1 }).limit(50).populate("previousUplineId", "username firstName lastName").populate("newUplineId", "username firstName lastName").populate("changedByFounderId", "username firstName lastName").lean()
+    ]);
+    return res.json({ success: true, member: {
+      id: String(user._id), firstName: user.firstName, lastName: user.lastName, username: user.username,
+      email: user.email, phone: user.phone, status: user.status, emailVerified: user.emailVerified,
+      selectedService: user.selectedService, registeredAt: user.createdAt, updatedAt: user.updatedAt, lastLoginAt: user.lastLoginAt,
+      upline: user.referredBy || null, downlines, minutes: minuteWallet || { availableMinutes: 0, totalPurchasedMinutes: 0, totalSpentMinutes: 0 },
+      jobRecords: { transcriptionSubmissions: jobs[0], noteSubmissions: jobs[1], dataEntrySubmissions: jobs[2], academicApplications: jobs[3] },
+      memberships, founderActions: activity, referralHistory
+    } });
+  } catch (error) {
+    console.error("Founder member inspection failed:", error.message);
+    return res.status(503).json({ success: false, message: "Member profile is temporarily unavailable." });
+  }
+});
+
+router.get("/minutes", async (req, res) => {
+  try {
+    const { page, limit, skip } = pageParams(req.query);
+    const [rows, total, totals] = await Promise.all([
+      TranscriptionMinuteWallet.find({}).sort({ updatedAt: -1 }).skip(skip).limit(limit).populate("userId", "firstName lastName username email status").lean(),
+      TranscriptionMinuteWallet.countDocuments({}),
+      TranscriptionMinuteWallet.aggregate([{ $group: { _id: null, available: { $sum: "$availableMinutes" }, purchased: { $sum: "$totalPurchasedMinutes" }, spent: { $sum: "$totalSpentMinutes" } } }])
+    ]);
+    return res.json({ success: true, totals: totals[0] || { available: 0, purchased: 0, spent: 0 }, data: rows, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
+  } catch (error) {
+    console.error("Founder minute overview failed:", error.message);
+    return res.status(503).json({ success: false, message: "Minute balances are temporarily unavailable." });
+  }
+});
+
+router.get("/minutes/:userId/history", async (req, res) => {
+  if (!safeId(req.params.userId)) return res.status(400).json({ success: false, message: "Invalid member ID." });
+  try {
+    const [transactions, changes] = await Promise.all([
+      TranscriptionMinuteTransaction.find({ userId: req.params.userId }).sort({ createdAt: -1 }).limit(100).populate("createdByAdminId", "username firstName lastName").lean(),
+      FounderAuditLog.find({ targetUserId: req.params.userId, action: "minutes.adjust" }).sort({ createdAt: -1 }).limit(100).populate("actorUserId", "username firstName lastName").lean()
+    ]);
+    return res.json({ success: true, transactions, adjustments: changes });
+  } catch (error) {
+    console.error("Founder minute history failed:", error.message);
+    return res.status(503).json({ success: false, message: "Minute history is temporarily unavailable." });
+  }
+});
+
+router.post("/minutes/:userId/adjust", csrfProtection, async (req, res) => {
+  if (!safeId(req.params.userId)) return res.status(400).json({ success: false, message: "Invalid member ID." });
+  const amount = req.body?.amount;
+  const direction = req.body?.direction;
+  const reason = clean(req.body?.reason, 1000);
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000 || !["credit", "debit"].includes(direction) || reason.length < 8) {
+    return res.status(400).json({ success: false, message: "Provide a whole-minute amount, credit/debit direction, and a reason of at least 8 characters." });
+  }
+  const session = await mongoose.startSession();
+  let result;
+  try {
+    await session.withTransaction(async () => {
+      const member = await User.findOne({ _id: req.params.userId, role: "user" }).select("_id").session(session);
+      if (!member) { const error = new Error("MEMBER_NOT_FOUND"); error.code = "MEMBER_NOT_FOUND"; throw error; }
+      const wallet = await TranscriptionMinuteWallet.findOne({ userId: member._id }).session(session);
+      if (!wallet) { const error = new Error("MINUTE_WALLET_NOT_FOUND"); error.code = "MINUTE_WALLET_NOT_FOUND"; throw error; }
+      const before = wallet.availableMinutes;
+      const delta = direction === "credit" ? amount : -amount;
+      const after = before + delta;
+      if (!Number.isSafeInteger(before) || before < 0 || !Number.isSafeInteger(after) || after < 0) { const error = new Error("INVALID_BALANCE"); error.code = "INVALID_BALANCE"; throw error; }
+      const updated = await TranscriptionMinuteWallet.findOneAndUpdate(
+        { _id: wallet._id, userId: member._id, availableMinutes: before },
+        { $inc: { availableMinutes: delta } },
+        { returnDocument: "after", runValidators: true, session }
+      );
+      if (!updated) { const error = new Error("BALANCE_CONFLICT"); error.code = "BALANCE_CONFLICT"; throw error; }
+      await TranscriptionMinuteTransaction.create([{
+        userId: member._id, walletId: wallet._id, type: "admin_adjustment", minutes: amount,
+        reference: `FOUNDER-MINUTE-${crypto.randomUUID()}`, description: `Founder ${direction}: ${reason}`
+      }], { session });
+      await audit(req, { action: "minutes.adjust", targetUserId: member._id, reason,
+        before: { availableMinutes: before }, after: { availableMinutes: after, direction, amount } }, session);
+      result = { userId: String(member._id), previousBalance: before, newBalance: after, direction, amount };
+    });
+    return res.json({ success: true, adjustment: result });
+  } catch (error) {
+    const status = error.code === "MEMBER_NOT_FOUND" ? 404 : error.code === "MINUTE_WALLET_NOT_FOUND" ? 409 : error.code === "INVALID_BALANCE" ? 400 : error.code === "BALANCE_CONFLICT" ? 409 : 503;
+    if (status === 503) console.error("Founder minute adjustment transaction failed:", error.message);
+    return res.status(status).json({ success: false, message: status === 503 ? "Minute adjustment could not be safely completed. No change was applied." : error.code === "MEMBER_NOT_FOUND" ? "Member not found." : error.code === "MINUTE_WALLET_NOT_FOUND" ? "This member does not have an existing minute wallet." : error.code === "BALANCE_CONFLICT" ? "The balance changed; refresh and try again." : "Adjustment would produce an invalid balance." });
+  } finally {
+    await session.endSession();
+  }
+});
+
+router.get("/uplines", async (req, res) => {
+  try {
+    const q = clean(req.query.q, 100);
+    const filter = { role: "user" };
+    if (q) {
+      const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+      const matching = await User.find({ role: "user", $or: [{ username: regex }, { email: regex }, { firstName: regex }, { lastName: regex }] }).select("_id").limit(200).lean();
+      filter.$or = [{ referredBy: { $in: matching.map(user => user._id) } }, { _id: { $in: matching.map(user => user._id) } }];
+    }
+    const members = await User.find(filter).select("firstName lastName username email referredBy createdAt").populate("referredBy", "firstName lastName username").sort({ createdAt: -1 }).limit(500).lean();
+    const downlineCounts = await User.aggregate([{ $match: { role: "user", referredBy: { $ne: null } } }, { $group: { _id: "$referredBy", count: { $sum: 1 } } }]);
+    const counts = new Map(downlineCounts.map(row => [String(row._id), row.count]));
+    return res.json({ success: true, data: members.map(user => ({ id: String(user._id), name: [user.firstName, user.lastName].filter(Boolean).join(" "), username: user.username, email: user.email, upline: user.referredBy || null, downlineCount: Number(counts.get(String(user._id)) || 0), registeredAt: user.createdAt })) });
+  } catch (error) {
+    console.error("Founder referral intelligence failed:", error.message);
+    return res.status(503).json({ success: false, message: "Referral data is temporarily unavailable." });
+  }
+});
+
+router.post("/uplines/:memberId", csrfProtection, async (req, res) => {
+  if (!safeId(req.params.memberId) || (req.body?.uplineId != null && !safeId(req.body.uplineId))) return res.status(400).json({ success: false, message: "Invalid member ID or upline ID." });
+  const newUplineId = req.body?.uplineId || null;
+  const reason = clean(req.body?.reason, 1000);
+  if (reason.length < 8) return res.status(400).json({ success: false, message: "A reason of at least 8 characters is required." });
+  const session = await mongoose.startSession();
+  let result;
+  try {
+    await session.withTransaction(async () => {
+      const member = await User.findOne({ _id: req.params.memberId, role: "user" }).select("_id referredBy").session(session);
+      if (!member) { const error = new Error("MEMBER_NOT_FOUND"); error.code = error.message; throw error; }
+      if (newUplineId && String(newUplineId) === String(member._id)) { const error = new Error("SELF_REFERRAL"); error.code = error.message; throw error; }
+      if (newUplineId) {
+        const parent = await User.findOne({ _id: newUplineId, role: "user" }).select("_id referredBy").session(session);
+        if (!parent) { const error = new Error("UPLINE_NOT_FOUND"); error.code = error.message; throw error; }
+        let cursor = parent;
+        const seen = new Set();
+        for (let depth = 0; cursor && depth < 1000; depth++) {
+          const cursorId = String(cursor._id);
+          if (cursorId === String(member._id) || seen.has(cursorId)) { const error = new Error("REFERRAL_LOOP"); error.code = error.message; throw error; }
+          seen.add(cursorId);
+          cursor = cursor.referredBy ? await User.findById(cursor.referredBy).select("_id referredBy").session(session) : null;
+        }
+        if (cursor) { const error = new Error("REFERRAL_DEPTH"); error.code = error.message; throw error; }
+      }
+      const previousUplineId = member.referredBy || null;
+      if (String(previousUplineId || "") === String(newUplineId || "")) { const error = new Error("NO_CHANGE"); error.code = error.message; throw error; }
+      const updated = await User.findOneAndUpdate(
+        { _id: member._id, role: "user", referredBy: previousUplineId },
+        { $set: { referredBy: newUplineId } },
+        { returnDocument: "after", session }
+      );
+      if (!updated) { const error = new Error("REFERRAL_CONFLICT"); error.code = error.message; throw error; }
+      await FounderReferralHistory.create([{ memberId: member._id, previousUplineId, newUplineId, changedByFounderId: req.user._id, reason }], { session });
+      await audit(req, { action: "upline.adjust", targetUserId: member._id, reason, before: { uplineId: previousUplineId }, after: { uplineId: newUplineId } }, session);
+      result = { memberId: String(member._id), previousUplineId: previousUplineId ? String(previousUplineId) : null, newUplineId: newUplineId ? String(newUplineId) : null };
+    });
+    return res.json({ success: true, relationship: result });
+  } catch (error) {
+    const status = error.code === "MEMBER_NOT_FOUND" || error.code === "UPLINE_NOT_FOUND" ? 404 : ["SELF_REFERRAL", "REFERRAL_LOOP", "REFERRAL_DEPTH", "NO_CHANGE"].includes(error.code) ? 400 : error.code === "REFERRAL_CONFLICT" ? 409 : 503;
+    if (status === 503) console.error("Founder upline change transaction failed:", error.message);
+    return res.status(status).json({ success: false, message: status === 503 ? "Upline change could not be safely completed. No change was applied." : error.code === "MEMBER_NOT_FOUND" ? "Member not found." : error.code === "UPLINE_NOT_FOUND" ? "Upline member not found." : error.code === "SELF_REFERRAL" ? "A member cannot refer themselves." : error.code === "REFERRAL_LOOP" || error.code === "REFERRAL_DEPTH" ? "That change would create or preserve a referral loop." : error.code === "NO_CHANGE" ? "The member already has that upline." : "The referral relationship changed; refresh and try again." });
+  } finally {
+    await session.endSession();
+  }
+});
+
+router.get("/wallets", async (_req, res) => {
+  try {
+    const data = await Promise.all(moneyWallets.map(async service => {
+      const [totals] = await service.model.aggregate([{ $group: { _id: null, availableCents: { $sum: `$${service.balanceField}` }, pendingCents: service.pendingField ? { $sum: `$${service.pendingField}` } : { $sum: { $literal: 0 } }, walletCount: { $sum: 1 } } }]);
+      return { service: service.name, currency: "USD", availableCents: Number(totals?.availableCents || 0), pendingCents: Number(totals?.pendingCents || 0), walletCount: Number(totals?.walletCount || 0) };
+    }));
+    return res.json({ success: true, permission: "read-only", data });
+  } catch (error) {
+    console.error("Founder wallet overview failed:", error.message);
+    return res.status(503).json({ success: false, message: "Wallet observatory is temporarily unavailable." });
+  }
+});
+
+router.get("/wallets/:userId/transactions", async (req, res) => {
+  if (!safeId(req.params.userId)) return res.status(400).json({ success: false, message: "Invalid member ID." });
+  try {
+    const results = await Promise.all(moneyWallets.map(async service => ({
+      service: service.name,
+      rows: await service.transactionModel.find({ userId: req.params.userId }).sort({ createdAt: -1 }).limit(100).lean()
+    })));
+    const transactions = results.flatMap(result => result.rows.map(row => ({
+      id: String(row._id), service: result.service, type: row.type, status: row.status || "recorded",
+      amountCents: row.amountCents ?? 0, currency: row.currency || "USD", reference: row.reference || null,
+      description: row.description || "", createdAt: row.createdAt
+    }))).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 200);
+    return res.json({ success: true, permission: "read-only", transactions });
+  } catch (error) {
+    console.error("Founder wallet history failed:", error.message);
+    return res.status(503).json({ success: false, message: "Wallet transaction history is temporarily unavailable." });
+  }
+});
+
+router.get("/jobs", async (req, res) => {
+  try {
+    const { page, limit, skip } = pageParams(req.query);
+    const services = [
+      ["transcription", TranscriptionJob, "assignedUserId", TranscriptionSubmission, "jobId"],
+      ["academic-writing", AcademicJob, null, AcademicApplication, "jobId"],
+      ["note-taking", NotesTask, "assignedUserId", NotesSubmission, "taskId"],
+      ["data-entry", DataEntryOrder, "assignedUserId", DataEntrySubmission, "orderId"]
+    ];
+    const requestedService = clean(req.query.service, 40);
+    const activeServices = services.filter(service => !requestedService || service[0] === requestedService);
+    const rows = await Promise.all(activeServices.map(async ([service, Model, assignee, Submission, foreignField]) => {
+      const filter = {};
+      if (req.query.status) filter.status = clean(req.query.status, 40);
+      const jobs = await Model.find(filter).sort({ createdAt: -1 }).limit(200).populate(assignee || "createdBy", assignee ? "firstName lastName username email" : "firstName lastName username").lean();
+      const jobIds = jobs.map(job => job._id);
+      const [submissions, submissionCounts] = jobIds.length ? await Promise.all([
+        Submission.find({ [foreignField]: { $in: jobIds } }).sort({ createdAt: -1 }).limit(2000).select("status submittedAt createdAt reviewedAt reviewNote reviewNotes revisionCount userId reviewedBy reviewedByAdminId jobId taskId orderId").populate("userId", "firstName lastName username email").lean(),
+        Submission.aggregate([
+          { $match: { [foreignField]: { $in: jobIds } } },
+          { $group: { _id: `$${foreignField}`, count: { $sum: 1 } } }
+        ])
+      ]) : [[], []];
+      const countByJob = new Map(submissionCounts.map(row => [String(row._id), row.count]));
+      const byJob = new Map();
+      for (const submission of submissions) {
+        const key = String(submission[foreignField]);
+        const grouped = byJob.get(key) || [];
+        if (grouped.length < 10) grouped.push(submission);
+        byJob.set(key, grouped);
+      }
+      return jobs.map(job => {
+        const jobSubmissions = byJob.get(String(job._id)) || [];
+        const assignedUser = assignee ? job[assignee] : null;
+        return { id: String(job._id), service, title: job.title, status: job.status, assignedMember: assignedUser || null,
+          createdAt: job.createdAt, deadline: job.deadline || job.dueAt || job.assignmentExpiresAt || null,
+          submissionCount: Number(countByJob.get(String(job._id)) || 0), submissions: jobSubmissions };
+      });
+    }));
+    let data = rows.flat().sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    if (req.query.memberId && safeId(req.query.memberId)) data = data.filter(job => String(job.assignedMember?._id || "") === req.query.memberId || job.submissions.some(row => String(row.userId?._id || "") === req.query.memberId));
+    const total = data.length;
+    return res.json({ success: true, data: data.slice(skip, skip + limit), pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
+  } catch (error) {
+    console.error("Founder job intelligence failed:", error.message);
+    return res.status(503).json({ success: false, message: "Job intelligence is temporarily unavailable." });
+  }
+});
+
+router.get("/activities", async (req, res) => {
+  try {
+    const { page, limit, skip } = pageParams(req.query);
+    const filter = {};
+    if (safeId(req.query.userId)) filter.userId = req.query.userId;
+    if (req.query.from || req.query.to) {
+      filter.createdAt = {};
+      if (req.query.from && !Number.isNaN(Date.parse(req.query.from))) filter.createdAt.$gte = new Date(req.query.from);
+      if (req.query.to && !Number.isNaN(Date.parse(req.query.to))) filter.createdAt.$lte = new Date(req.query.to);
+    }
+    const securityFilter = { ...filter };
+    if (safeId(req.query.userId)) securityFilter.$or = [{ userId: req.query.userId }, { actorUserId: req.query.userId }, { targetUserId: req.query.userId }];
+    const auditFilter = {};
+    if (safeId(req.query.userId)) auditFilter.$or = [{ actorUserId: req.query.userId }, { targetUserId: req.query.userId }];
+    if (filter.createdAt) auditFilter.createdAt = filter.createdAt;
+    const [security, founderActions] = await Promise.all([
+      SecurityEvent.find(securityFilter).sort({ createdAt: -1 }).limit(500).populate("userId", "username firstName lastName").lean(),
+      FounderAuditLog.find(auditFilter).sort({ createdAt: -1 }).limit(500).populate("actorUserId", "username firstName lastName").populate("targetUserId", "username firstName lastName").lean()
+    ]);
+    let data = [
+      ...security.map(row => ({ id: String(row._id), category: "security", action: row.eventType, description: row.message, actor: row.userId || null, createdAt: row.createdAt, outcome: row.outcome })),
+      ...founderActions.map(row => ({ id: String(row._id), category: "founder", action: row.action, description: row.reason, actor: row.actorUserId || null, target: row.targetUserId || null, createdAt: row.createdAt, before: row.before, after: row.after }))
+    ];
+    if (req.query.q) {
+      const q = clean(req.query.q, 120).toLowerCase();
+      data = data.filter(row => `${row.action || ""} ${row.description || ""} ${row.actor?.username || ""}`.toLowerCase().includes(q));
+    }
+    data.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    const total = data.length;
+    return res.json({ success: true, data: data.slice(skip, skip + limit), pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
+  } catch (error) {
+    console.error("Founder activity center failed:", error.message);
+    return res.status(503).json({ success: false, message: "Activity records are temporarily unavailable." });
+  }
+});
+
+router.get("/announcements", async (_req, res) => {
+  try {
+    const data = await PlatformAnnouncement.find({}).sort({ createdAt: -1 }).limit(100).populate("createdBy", "firstName lastName username").lean();
+    return res.json({ success: true, data });
+  } catch (error) {
+    console.error("Founder announcement archive failed:", error.message);
+    return res.status(503).json({ success: false, message: "Announcement archive is temporarily unavailable." });
+  }
+});
+
+router.post("/announcements", csrfProtection, async (req, res) => {
+  const title = clean(req.body?.title, 120);
+  const message = clean(req.body?.message, 5000);
+  const startsAt = req.body?.startsAt ? new Date(req.body.startsAt) : new Date();
+  const status = req.body?.status === "draft" ? "draft" : "published";
+  if (title.length < 3 || message.length < 10 || Number.isNaN(startsAt.getTime())) return res.status(400).json({ success: false, message: "Provide an announcement title, message, and valid start date." });
+  try {
+    const announcement = await PlatformAnnouncement.create({ title, message, status, startsAt, createdBy: req.user._id });
+    await audit(req, { action: "announcement.create", reason: title, metadata: { announcementId: String(announcement._id), status } });
+    return res.status(201).json({ success: true, announcement });
+  } catch (error) {
+    console.error("Founder announcement publish failed:", error.message);
+    return res.status(503).json({ success: false, message: "Announcement could not be saved." });
+  }
+});
+
+router.get("/audit", async (req, res) => {
+  try {
+    const { page, limit, skip } = pageParams(req.query);
+    const filter = {};
+    if (req.query.action) filter.action = clean(req.query.action, 100);
+    if (safeId(req.query.userId)) filter.$or = [{ actorUserId: req.query.userId }, { targetUserId: req.query.userId }];
+    const [data, total] = await Promise.all([
+      FounderAuditLog.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).populate("actorUserId", "firstName lastName username email").populate("targetUserId", "firstName lastName username email").lean(),
+      FounderAuditLog.countDocuments(filter)
+    ]);
+    return res.json({ success: true, data, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
+  } catch (error) {
+    console.error("Founder audit query failed:", error.message);
+    return res.status(503).json({ success: false, message: "Founder audit records are temporarily unavailable." });
+  }
+});
+
+router.get("/security/sessions", async (req, res) => {
+  try {
+    const sessions = await FounderSession.find({ founderId: req.user._id })
+      .sort({ createdAt: -1 }).limit(100)
+      .select("createdAt lastSeenAt expiresAt revokedAt revokedReason ipAddress userAgent")
+      .lean();
+    return res.json({ success: true, sessions });
+  } catch (error) {
+    console.error("Founder session history query failed:", error.message);
+    return res.status(503).json({ success: false, message: "Founder session history is temporarily unavailable." });
+  }
+});
+
+module.exports = router;

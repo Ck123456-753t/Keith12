@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172033">
+  <title>Founder sign in | PrimeTask Founder HQ</title>
+  <link rel="stylesheet" href="/assets/founder.css">
+</head>
+<body class="login-page">
+  <main class="login-card">
+    <a class="brand brand-login" href="/" aria-label="PrimeTask Founder HQ"><span class="brand-mark">P</span><span><strong>PRIMETASK</strong><small>FOUNDER HQ</small></span></a>
+    <p class="eyebrow">PRIVATE EXECUTIVE ACCESS</p>
+    <h1>Welcome back.</h1>
+    <p class="muted">Sign in with your active Founder account. Operational administrator accounts are not accepted here.</p>
+    <form id="loginForm" class="form-stack">
+      <label for="identifier">Founder username or email</label>
+      <input id="identifier" name="identifier" autocomplete="username" maxlength="254" required>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" maxlength="72" required>
+      <button class="button button-primary button-wide" type="submit">Sign in to Founder HQ</button>
+      <p id="loginMessage" class="form-message" role="status" aria-live="polite"></p>
+    </form>
+    <p class="login-foot">Creating Opportunities and Delivering Excellence.</p>
+  </main>
+  <script src="/assets/login.js" defer></script>
+</body>
+</html>

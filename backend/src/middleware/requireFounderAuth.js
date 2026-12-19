@@ -1,0 +1,76 @@
+"use strict";
+
+const jwt = require("jsonwebtoken");
+const User = require("../models/User");
+const FounderSession = require("../models/FounderSession");
+const deviceAccessService = require("../services/deviceAccessService");
+
+const COOKIE_NAME = "ptw_founder_session";
+
+function createRequireFounderAuth({ UserModel = User, SessionModel = FounderSession, deviceService = deviceAccessService } = {}) {
+  return async function requireFounderAuth(req, res, next) {
+    try {
+      const token = req.cookies?.[COOKIE_NAME];
+      if (!token) return res.status(401).json({ success: false, message: "Founder sign-in is required." });
+
+      const payload = jwt.verify(token, process.env.JWT_SECRET, {
+        issuer: "primetask-founder-hq",
+        audience: "primetask-founder-hq"
+      });
+      const user = await UserModel.findById(payload.sub)
+        .select("_id role status firstName lastName username email sessionVersion");
+
+      // The database role, not token claims or an operational-admin role, is authoritative.
+      if (!user || user.role !== "founder" || user.status !== "active" ||
+          Number(payload.sv || 0) !== Number(user.sessionVersion || 0)) {
+        return res.status(403).json({ success: false, message: "Founder access is not authorized." });
+      }
+
+      if (!payload.jti) return res.status(401).json({ success: false, message: "Founder session is invalid or expired." });
+      const sessionRecord = await SessionModel.findOne({
+        founderId: user._id,
+        tokenId: payload.jti,
+        revokedAt: null,
+        expiresAt: { $gt: new Date() }
+      }).select("_id lastSeenAt");
+      if (!sessionRecord) return res.status(401).json({ success: false, message: "Founder session is revoked or expired." });
+      if (!sessionRecord.lastSeenAt || Date.now() - new Date(sessionRecord.lastSeenAt).getTime() > 5 * 60 * 1000) {
+        await SessionModel.updateOne(
+          { _id: sessionRecord._id, revokedAt: null },
+          { $set: { lastSeenAt: new Date() } }
+        );
+      }
+
+      const device = await deviceService.authorizeRequestDevice(req, user);
+      if (!device?.allowed) {
+        return res.status(device?.status || 403).json({
+          success: false,
+          code: device?.code || "DEVICE_ACCESS_DENIED",
+          message: device?.message || "This browser is not authorized."
+        });
+      }
+
+      req.user = user;
+      req.authenticated = true;
+      return next();
+    } catch (error) {
+      if (["JsonWebTokenError", "TokenExpiredError", "NotBeforeError"].includes(error?.name)) {
+        return res.status(401).json({ success: false, message: "Founder session is invalid or expired." });
+      }
+      console.error("Founder authentication verification failed:", error?.message);
+      return res.status(503).json({ success: false, message: "Founder access verification is temporarily unavailable." });
+    }
+  };
+}
+
+function csrfProtection(req, res, next) {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
+  const cookie = req.cookies?.ptw_founder_csrf;
+  const header = req.get("x-founder-csrf");
+  if (typeof cookie !== "string" || typeof header !== "string" || cookie.length < 32 || cookie !== header) {
+    return res.status(403).json({ success: false, message: "Founder CSRF verification failed." });
+  }
+  return next();
+}
+
+module.exports = { COOKIE_NAME, createRequireFounderAuth, csrfProtection };

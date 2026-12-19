@@ -1,0 +1,294 @@
+"use strict";
+
+(() => {
+  const $ = selector => document.querySelector(selector);
+  const content = $("#content");
+  const labels = {
+    overview: "Executive overview", members: "People & membership", minutes: "Minute intelligence",
+    referrals: "Referral network", wallets: "Financial observatory", jobs: "Global work monitor",
+    activity: "Activity & audit", announcements: "CEO communications"
+  };
+  const state = { view: "overview", csrf: null, founder: null, membersPage: 1, minutesPage: 1, jobsPage: 1, activityPage: 1, membersQuery: "", membersStatus: "", jobsService: "", jobsStatus: "", activityQuery: "" };
+  const esc = value => String(value ?? "").replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+  const number = value => Number(value || 0).toLocaleString();
+  const money = cents => `$${(Number(cents || 0) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const date = value => value ? new Date(value).toLocaleString() : "—";
+  const name = user => user ? ([user.firstName, user.lastName].filter(Boolean).join(" ") || user.username || "Member") : "—";
+  const badge = value => `<span class="badge ${esc(String(value || "unknown").toLowerCase().replace(/[^a-z0-9-]/g, "-"))}">${esc(value || "unknown")}</span>`;
+
+  async function api(path, options = {}) {
+    const headers = { ...(options.headers || {}) };
+    if (options.body !== undefined) headers["Content-Type"] = "application/json";
+    if (options.method && options.method !== "GET" && state.csrf) headers["X-Founder-CSRF"] = state.csrf;
+    const response = await fetch(`/api/founder${path}`, {
+      credentials: "include", ...options, headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body)
+    });
+    const result = await response.json().catch(() => ({}));
+    if (response.status === 401 || response.status === 403) {
+      if (path !== "/auth/login") location.replace("/login.html");
+      throw new Error(result.message || "Founder access is not authorized.");
+    }
+    if (!response.ok || !result.success) throw new Error(result.message || "Request failed.");
+    if (result.csrfToken) state.csrf = result.csrfToken;
+    return result;
+  }
+
+  function toast(message) {
+    const node = $("#toast");
+    node.textContent = message;
+    node.classList.add("show");
+    clearTimeout(toast.timeout);
+    toast.timeout = setTimeout(() => node.classList.remove("show"), 3000);
+  }
+
+  function setView(view) {
+    state.view = view;
+    $("#crumb").textContent = labels[view] || "Executive overview";
+    document.querySelectorAll(".nav-item[data-view]").forEach(item => item.classList.toggle("active", item.dataset.view === view));
+    $("#sidebar").classList.remove("open");
+    render().catch(error => showError(error));
+  }
+
+  function pageHead(title, description, action = "") {
+    return `<div class="page-head"><div><p class="eyebrow">PRIMETASK WORKSPACE / FOUNDER &amp; CEO</p><h1>${title}</h1><p>${description}</p></div>${action}</div>`;
+  }
+
+  function panel(title, body, note = "") {
+    return `<section class="panel"><div class="panel-head"><h2>${title}</h2>${note ? `<small>${note}</small>` : ""}</div>${body}</section>`;
+  }
+
+  function table(headers, rows, empty = "No records found.") {
+    return `<div class="table-wrap"><table><thead><tr>${headers.map(head => `<th>${head}</th>`).join("")}</tr></thead><tbody>${rows || `<tr><td colspan="${headers.length}" class="empty-state">${empty}</td></tr>`}</tbody></table></div>`;
+  }
+
+  function pagination(page, pages, callbackName) {
+    return `<div class="pagination"><span>Page ${page} of ${Math.max(1, pages)}</span><button class="button button-small" data-page-action="${callbackName}" data-page="${Math.max(1, page - 1)}" ${page <= 1 ? "disabled" : ""}>Previous</button><button class="button button-small" data-page-action="${callbackName}" data-page="${Math.min(Math.max(1, pages), page + 1)}" ${page >= pages ? "disabled" : ""}>Next</button></div>`;
+  }
+
+  function showError(error) {
+    content.innerHTML = `<div class="error-state">${esc(error.message || "Could not load this section.")} <button class="button button-small" id="retry">Retry</button></div>`;
+    $("#retry")?.addEventListener("click", () => render().catch(showError));
+  }
+
+  async function renderOverview() {
+    const result = await api("/dashboard");
+    const m = result.metrics;
+    const memberRows = result.recentMembers.map(user => `<tr><td><span class="strong">${esc(name(user))}</span><span class="subline">@${esc(user.username)}</span></td><td>${badge(user.status)}</td><td>${esc(user.selectedService || "—")}</td><td>${date(user.createdAt)}</td></tr>`).join("");
+    const services = m.serviceJobs.map(item => `<div class="service-row"><span>${esc(item.service.replaceAll("-", " "))}</span><div class="bar-track"><div class="bar-fill" style="width:${m.totalJobs ? Math.max(2, item.total / m.totalJobs * 100) : 0}%"></div></div><strong>${number(item.total)}</strong></div>`).join("");
+    const events = result.recentSecurityEvents.map(event => `<div class="list-row"><div><strong>${esc(event.message || event.eventType)}</strong><small>${esc(event.userId?.username || "Platform event")} · ${date(event.createdAt)}</small></div>${badge(event.outcome)}</div>`).join("");
+    const walletTotal = m.wallets.reduce((sum, wallet) => sum + wallet.availableCents, 0);
+    content.innerHTML = `${pageHead("Executive overview", `Company snapshot · data refreshed ${date(result.generatedAt)}`)}
+      <div class="quote-card"><div class="quote-mark">“</div><div><blockquote>GREAT COMPANIES ARE NOT BUILT BY THOUSANDS, BUT BY THOSE WHO BELIEVED ONCE.</blockquote><small>FOUNDER &amp; CEO MESSAGE</small></div></div>
+      <div class="metric-grid">
+        <article class="metric-card"><div class="metric-top">Registered members <span class="metric-icon">♙</span></div><div class="metric-value">${number(m.totalMembers)}</div><div class="metric-foot">${number(m.newMembersToday)} joined in the last 24 hours</div></article>
+        <article class="metric-card"><div class="metric-top">Active members <span class="metric-icon">✓</span></div><div class="metric-value">${number(m.activeMembers)}</div><div class="metric-foot">${number(m.inactiveMembers)} inactive · ${number(m.suspendedMembers)} suspended</div></article>
+        <article class="metric-card"><div class="metric-top">Jobs across services <span class="metric-icon">▤</span></div><div class="metric-value">${number(m.totalJobs)}</div><div class="metric-foot">Current canonical service records</div></article>
+        <article class="metric-card"><div class="metric-top">Available minutes <span class="metric-icon">◷</span></div><div class="metric-value">${number(m.minuteBalance.available)}</div><div class="metric-foot">${number(m.minuteBalance.purchased)} purchased · ${number(m.minuteBalance.spent)} spent</div></article>
+      </div>
+      <div class="metric-grid">
+        <article class="metric-card"><div class="metric-top">New this week <span class="metric-icon">↗</span></div><div class="metric-value">${number(m.newMembersThisWeek)}</div><div class="metric-foot">Member registrations</div></article>
+        <article class="metric-card"><div class="metric-top">Wallet balances <span class="metric-icon">＄</span></div><div class="metric-value">${money(walletTotal)}</div><div class="metric-foot">Aggregate across monitored USD wallet collections</div></article>
+        <article class="metric-card"><div class="metric-top">Service departments <span class="metric-icon">▦</span></div><div class="metric-value">${m.serviceJobs.length}</div><div class="metric-foot">Data from service-specific job records</div></article>
+        <article class="metric-card"><div class="metric-top">Session <span class="metric-icon">●</span></div><div class="metric-value" style="font-size:18px">Protected</div><div class="metric-foot">Founder-only · refresh to update figures</div></article>
+      </div>
+      <div class="two-col">${panel("Work distribution by service", `<div class="service-list">${services || `<div class="empty-state">No service job records found.</div>`}</div>`, `${number(m.totalJobs)} records`)}${panel("Recent security events", `<div class="list-stack">${events || `<div class="empty-state">No recent security events.</div>`}</div>`, "Last 7 days")}</div>
+      ${panel("Recently registered members", table(["Member", "Status", "Selected service", "Registered"], memberRows, "No recent member records."))}`;
+  }
+
+  async function renderMembers() {
+    const params = new URLSearchParams({ page: state.membersPage, limit: 15, q: state.membersQuery, status: state.membersStatus });
+    const result = await api(`/users?${params}`);
+    const rows = result.data.map(user => `<tr><td><span class="strong">${esc(user.fullName)}</span><span class="subline">@${esc(user.username)} · ${esc(user.email)}</span></td><td>${badge(user.status)}</td><td>${number(user.minutes.availableMinutes)} min</td><td>${esc(user.upline?.username || "—")}</td><td>${date(user.registeredAt)}</td><td><button class="inline-link" data-member="${esc(user.id)}">Inspect →</button></td></tr>`).join("");
+    content.innerHTML = `${pageHead("People & membership", "Inspect canonical member accounts, membership and referral context.")}
+      ${panel("Member directory", `<div class="toolbar"><input id="memberSearch" type="search" placeholder="Search name, username, email or ID" value="${esc(state.membersQuery)}"><select id="memberStatus"><option value="">All account statuses</option>${["active", "inactive", "suspended"].map(status => `<option value="${status}" ${state.membersStatus === status ? "selected" : ""}>${status}</option>`).join("")}</select><button class="button button-primary" id="memberApply">Search members</button></div>${table(["Member", "Account", "Minutes", "Upline", "Joined", "Profile"], rows, "No members match these filters.")}${pagination(result.pagination.page, result.pagination.pages, "members")}`, `${number(result.pagination.total)} members`)}`;
+    $("#memberApply").onclick = () => { state.membersQuery = $("#memberSearch").value.trim(); state.membersStatus = $("#memberStatus").value; state.membersPage = 1; render().catch(showError); };
+    content.querySelectorAll("[data-member]").forEach(button => button.addEventListener("click", () => renderMember(button.dataset.member)));
+  }
+
+  async function renderMember(id) {
+    content.innerHTML = `<div class="loading-state">Loading member profile…</div>`;
+    const result = await api(`/users/${encodeURIComponent(id)}`);
+    const member = result.member;
+    const detailRows = `<div class="profile-grid">
+      <div class="profile-item"><small>Account status</small><strong>${badge(member.status)}</strong></div><div class="profile-item"><small>Member ID</small><strong>${esc(member.id)}</strong></div>
+      <div class="profile-item"><small>Email</small><strong>${esc(member.email)}</strong></div><div class="profile-item"><small>Phone</small><strong>${esc(member.phone || "—")}</strong></div>
+      <div class="profile-item"><small>Registration date</small><strong>${date(member.registeredAt)}</strong></div><div class="profile-item"><small>Last login</small><strong>${date(member.lastLoginAt)}</strong></div>
+      <div class="profile-item"><small>Selected service</small><strong>${esc(member.selectedService || "—")}</strong></div><div class="profile-item"><small>Upline</small><strong>${esc(member.upline?.username || "None")}</strong></div>
+      <div class="profile-item"><small>Available minutes</small><strong>${number(member.minutes.availableMinutes)}</strong></div><div class="profile-item"><small>Minutes purchased / spent</small><strong>${number(member.minutes.totalPurchasedMinutes)} / ${number(member.minutes.totalSpentMinutes)}</strong></div>
+      <div class="profile-item"><small>Downline members</small><strong>${number(member.downlines.length)}</strong></div><div class="profile-item"><small>Membership records</small><strong>${number(member.memberships.length)}</strong></div>
+      </div>`;
+    const jobCounts = Object.entries(member.jobRecords).map(([key, count]) => `<div class="profile-item"><small>${esc(key.replaceAll(/([A-Z])/g, " $1"))}</small><strong>${number(count)}</strong></div>`).join("");
+    const events = member.founderActions.map(event => `<div class="event-line"><strong>${esc(event.action)}</strong><small>${esc(event.reason)} · ${date(event.createdAt)}</small></div>`).join("") || `<div class="empty-state">No Founder HQ actions on this member.</div>`;
+    content.innerHTML = `${pageHead(esc(member.firstName + " " + member.lastName), `Member profile · @${esc(member.username)}`, `<button class="button" id="backMembers">← Directory</button>`)}
+      ${panel("Account profile", detailRows)}${panel("Recorded work activity", `<div class="profile-grid">${jobCounts}</div>`, "Submission/application counts across services")}
+      ${panel("Referral relationships", `<p class="muted">Current upline: <strong>${esc(member.upline?.username || "None")}</strong> · Downline count: <strong>${number(member.downlines.length)}</strong></p>${table(["Downline member", "Username", "Registered"], member.downlines.map(user => `<tr><td>${esc(name(user))}</td><td>@${esc(user.username)}</td><td>${date(user.createdAt)}</td></tr>`).join(""), "No downline members.")}`)}
+      ${panel("Founder HQ action history", events)}`;
+    $("#backMembers").onclick = () => renderMembers().catch(showError);
+  }
+
+  async function renderMinutes() {
+    const result = await api(`/minutes?page=${state.minutesPage}&limit=20`);
+    const rows = result.data.map(row => `<tr><td><span class="strong">${esc(name(row.userId))}</span><span class="subline">@${esc(row.userId?.username || "—")}</span></td><td>${number(row.availableMinutes)}</td><td>${number(row.totalPurchasedMinutes)}</td><td>${number(row.totalSpentMinutes)}</td><td><button class="inline-link" data-minute-history="${esc(row.userId?._id || "")}">History</button></td><td><button class="button button-small button-primary" data-adjust="${esc(row.userId?._id || "")}" data-name="${esc(name(row.userId))}">Adjust</button></td></tr>`).join("");
+    content.innerHTML = `${pageHead("Minute intelligence", "Transcription minute balances and adjustment history. Every balance change requires a reason and confirmation.")}
+      <div class="metric-grid"><article class="metric-card"><div class="metric-top">Available minutes</div><div class="metric-value">${number(result.totals.available)}</div></article><article class="metric-card"><div class="metric-top">Purchased</div><div class="metric-value">${number(result.totals.purchased)}</div></article><article class="metric-card"><div class="metric-top">Consumed</div><div class="metric-value">${number(result.totals.spent)}</div></article><article class="metric-card"><div class="metric-top">Wallet records</div><div class="metric-value">${number(result.pagination.total)}</div></article></div>
+      ${panel("Member minute balances", table(["Member", "Available", "Purchased", "Spent", "History", "Action"], rows, "No existing minute wallets found.") + pagination(result.pagination.page, result.pagination.pages, "minutes"))}`;
+    content.querySelectorAll("[data-adjust]").forEach(button => button.onclick = () => openMinuteModal(button.dataset.adjust, button.dataset.name));
+    content.querySelectorAll("[data-minute-history]").forEach(button => button.onclick = () => showMinuteHistory(button.dataset.minuteHistory));
+  }
+
+  function openModal(title, body, submitLabel, submit) {
+    const backdrop = document.createElement("div");
+    backdrop.className = "modal-backdrop";
+    backdrop.innerHTML = `<section class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal-head"><h2>${esc(title)}</h2><button class="modal-close" aria-label="Close">×</button></div>${body}<div class="toolbar" style="justify-content:flex-end;margin:14px 0 0"><button class="button" data-cancel>Cancel</button><button class="button button-primary" data-submit>${esc(submitLabel)}</button></div></section>`;
+    document.body.append(backdrop);
+    const close = () => backdrop.remove();
+    backdrop.querySelector(".modal-close").onclick = close;
+    backdrop.querySelector("[data-cancel]").onclick = close;
+    backdrop.addEventListener("click", event => { if (event.target === backdrop) close(); });
+    backdrop.querySelector("[data-submit]").onclick = async event => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try { await submit(backdrop); close(); }
+      catch (error) { const message = backdrop.querySelector(".form-message"); if (message) { message.textContent = error.message; message.classList.add("error"); } else toast(error.message); button.disabled = false; }
+    };
+    return backdrop;
+  }
+
+  function openMinuteModal(userId, memberName) {
+    const modal = openModal("Adjust transcription minutes", `<p class="muted">Member: <strong>${esc(memberName)}</strong>. The new value and reason will be recorded in Founder audit history.</p><div class="form-stack"><label for="minuteDirection">Adjustment</label><select id="minuteDirection"><option value="credit">Add minutes</option><option value="debit">Deduct minutes</option></select><label for="minuteAmount">Whole-minute amount</label><input id="minuteAmount" type="number" min="1" max="1000000" step="1" required><label for="minuteReason">Reason (at least 8 characters)</label><textarea id="minuteReason" minlength="8" maxlength="1000" required></textarea><p class="form-message" role="status"></p></div>`, "Confirm adjustment", async node => {
+      const amount = Number(node.querySelector("#minuteAmount").value);
+      const direction = node.querySelector("#minuteDirection").value;
+      const reason = node.querySelector("#minuteReason").value.trim();
+      if (!Number.isSafeInteger(amount) || amount < 1 || reason.length < 8) throw new Error("Enter a valid whole-minute amount and a reason of at least 8 characters.");
+      if (!confirm(`${direction === "credit" ? "Add" : "Deduct"} ${amount.toLocaleString()} minutes for ${memberName}? This creates an auditable balance change.`)) throw new Error("Adjustment cancelled.");
+      await api(`/minutes/${encodeURIComponent(userId)}/adjust`, { method: "POST", body: { amount, direction, reason } });
+      toast("Minute adjustment recorded.");
+      await renderMinutes();
+    });
+    modal.querySelector("#minuteAmount").focus();
+  }
+
+  async function showMinuteHistory(userId) {
+    const result = await api(`/minutes/${encodeURIComponent(userId)}/history`);
+    const records = result.adjustments.map(item => `<div class="event-line"><strong>${esc(item.action)}</strong><small>${esc(item.reason)} · ${number(item.before?.availableMinutes)} → ${number(item.after?.availableMinutes)} · ${date(item.createdAt)}</small></div>`).join("");
+    const transactions = result.transactions.map(item => `<tr><td>${esc(item.type)}</td><td>${number(item.minutes)}</td><td>${esc(item.description || "—")}</td><td>${date(item.createdAt)}</td></tr>`).join("");
+    openModal("Minute adjustment history", `${records || `<p class="empty-state">No Founder adjustments recorded.</p>`}${table(["Type", "Minutes", "Description", "Date"], transactions, "No minute transactions recorded.")}`, "Close", async node => node.remove());
+  }
+
+  async function renderReferrals() {
+    const result = await api(`/uplines?q=${encodeURIComponent(state.referralQuery || "")}`);
+    const rows = result.data.map(member => `<tr><td><span class="strong">${esc(member.name)}</span><span class="subline">@${esc(member.username)}</span></td><td>${esc(member.upline?.username || "—")}</td><td>${number(member.downlineCount)}</td><td>${date(member.registeredAt)}</td><td><button class="button button-small" data-change-upline="${esc(member.id)}" data-name="${esc(member.name)}">Change upline</button></td></tr>`).join("");
+    content.innerHTML = `${pageHead("Referral network", "Inspect current referral relationships and change a member’s upline with preserved history.")}${panel("Member relationships", `<div class="toolbar"><input id="referralSearch" type="search" placeholder="Search members or uplines" value="${esc(state.referralQuery || "")}"><button class="button button-primary" id="referralApply">Search</button></div>${table(["Member", "Current upline", "Direct downline", "Registered", "Action"], rows, "No referral relationships found.")}`, `${number(result.data.length)} records · maximum 500`)}`;
+    $("#referralApply").onclick = () => { state.referralQuery = $("#referralSearch").value.trim(); render().catch(showError); };
+    content.querySelectorAll("[data-change-upline]").forEach(button => button.onclick = () => openUplineModal(button.dataset.changeUpline, button.dataset.name, result.data));
+  }
+
+  function openUplineModal(memberId, memberName, members) {
+    const options = members.filter(member => member.id !== memberId).map(member => `<option value="${esc(member.id)}">${esc(member.name)} (@${esc(member.username)})</option>`).join("");
+    const modal = openModal("Change member upline", `<p class="muted">Member: <strong>${esc(memberName)}</strong>. Referral history is preserved.</p><div class="form-stack"><label for="newUpline">New upline</label><select id="newUpline"><option value="">No upline</option>${options}</select><label for="uplineReason">Reason (at least 8 characters)</label><textarea id="uplineReason" minlength="8" maxlength="1000" required></textarea><p class="form-message" role="status"></p><small class="muted">Only the currently loaded 500 members can be selected here.</small></div>`, "Confirm change", async node => {
+      const uplineId = node.querySelector("#newUpline").value || null;
+      const reason = node.querySelector("#uplineReason").value.trim();
+      if (reason.length < 8) throw new Error("Enter a reason of at least 8 characters.");
+      if (!confirm(`Change the referral sponsor for ${memberName}?`)) throw new Error("Change cancelled.");
+      await api(`/uplines/${encodeURIComponent(memberId)}`, { method: "POST", body: { uplineId, reason } });
+      toast("Upline change recorded in referral history.");
+      await renderReferrals();
+    });
+    modal.querySelector("#uplineReason").focus();
+  }
+
+  async function renderWallets() {
+    const result = await api("/wallets");
+    const rows = result.data.map(wallet => `<tr><td><span class="strong">${esc(wallet.service)}</span></td><td>${wallet.currency}</td><td>${money(wallet.availableCents)}</td><td>${money(wallet.pendingCents)}</td><td>${number(wallet.walletCount)}</td><td>${badge("read only")}</td></tr>`).join("");
+    const total = result.data.reduce((sum, wallet) => sum + wallet.availableCents, 0);
+    content.innerHTML = `${pageHead("Financial observatory", "Canonical wallet balances across supported wallet collections. This module is strictly read-only.")}
+      <div class="read-only-banner"><strong>READ ONLY:</strong> Founder HQ does not expose wallet balance, payment, deposit, withdrawal, or transfer mutation operations.</div>
+      <div class="metric-grid"><article class="metric-card"><div class="metric-top">Aggregate available</div><div class="metric-value">${money(total)}</div><div class="metric-foot">Summed across listed USD wallets</div></article><article class="metric-card"><div class="metric-top">Wallet collections</div><div class="metric-value">${number(result.data.length)}</div><div class="metric-foot">Zero is shown for absent records</div></article></div>
+      ${panel("Wallet balances by service", table(["Wallet", "Currency", "Available", "Reserved / pending", "Wallet count", "Permission"], rows, "No wallets recorded."))}
+      ${panel("Inspect a member ledger", `<p class="muted">Enter a member’s canonical ID to view recent ledger records across supported money wallets.</p><div class="toolbar"><input id="walletMemberId" placeholder="Member ID"><button id="walletHistory" class="button button-primary">View transactions</button></div><div id="walletTransactions"></div>`, "Read only")}`;
+    $("#walletHistory").onclick = async () => {
+      try {
+        const id = $("#walletMemberId").value.trim();
+        const history = await api(`/wallets/${encodeURIComponent(id)}/transactions`);
+        $("#walletTransactions").innerHTML = table(["Service", "Type", "Status", "Amount", "Reference", "Date"], history.transactions.map(item => `<tr><td>${esc(item.service)}</td><td>${esc(item.type)}</td><td>${badge(item.status)}</td><td>${money(item.amountCents)}</td><td>${esc(item.reference || "—")}</td><td>${date(item.createdAt)}</td></tr>`).join(""), "No ledger records for that member.");
+      } catch (error) { $("#walletTransactions").innerHTML = `<div class="error-state">${esc(error.message)}</div>`; }
+    };
+  }
+
+  async function renderJobs() {
+    const params = new URLSearchParams({ page: state.jobsPage, limit: 20, service: state.jobsService, status: state.jobsStatus });
+    const result = await api(`/jobs?${params}`);
+    const rows = result.data.map(job => `<tr><td><span class="strong">${esc(job.title)}</span><span class="subline">${esc(job.id)}</span></td><td>${esc(job.service.replaceAll("-", " "))}</td><td>${badge(job.status)}</td><td>${esc(name(job.assignedMember))}</td><td>${number(job.submissionCount)}</td><td>${date(job.deadline)}</td><td>${date(job.createdAt)}</td></tr>`).join("");
+    content.innerHTML = `${pageHead("Global work monitor", "Read-only view across transcription, academic writing, note-taking, and data entry records.")}
+      ${panel("Jobs and submissions", `<div class="toolbar"><select id="jobService"><option value="">All services</option>${["transcription", "academic-writing", "note-taking", "data-entry"].map(service => `<option value="${service}" ${state.jobsService === service ? "selected" : ""}>${service.replaceAll("-", " ")}</option>`).join("")}</select><input id="jobStatus" placeholder="Exact workflow status" value="${esc(state.jobsStatus)}"><button class="button button-primary" id="jobApply">Apply filters</button><button class="button" id="jobRefresh">Refresh</button></div>${table(["Job", "Service", "Status", "Assigned member", "Submissions", "Deadline", "Uploaded"], rows, "No jobs match these filters.")}${pagination(result.pagination.page, result.pagination.pages, "jobs")}`, `${number(result.pagination.total)} records`)}`;
+    $("#jobApply").onclick = () => { state.jobsService = $("#jobService").value; state.jobsStatus = $("#jobStatus").value.trim(); state.jobsPage = 1; render().catch(showError); };
+    $("#jobRefresh").onclick = () => render().catch(showError);
+  }
+
+  async function renderActivity() {
+    const params = new URLSearchParams({ page: state.activityPage, limit: 30, q: state.activityQuery });
+    const [result, sessionResult] = await Promise.all([api(`/activities?${params}`), api("/security/sessions")]);
+    const rows = result.data.map(event => `<tr><td>${badge(event.category)}</td><td><span class="strong">${esc(event.action)}</span><span class="subline">${esc(event.description || "")}</span></td><td>${esc(name(event.actor))}</td><td>${esc(event.target ? name(event.target) : "—")}</td><td>${date(event.createdAt)}</td></tr>`).join("");
+    const sessions = sessionResult.sessions.map(session => `<tr><td>${date(session.createdAt)}</td><td>${date(session.lastSeenAt)}</td><td>${date(session.expiresAt)}</td><td>${session.revokedAt ? `${badge("revoked")}<span class="subline">${esc(session.revokedReason)}</span>` : badge(new Date(session.expiresAt) > new Date() ? "active" : "expired")}</td><td>${esc(session.ipAddress || "—")}</td><td title="${esc(session.userAgent || "")}">${esc((session.userAgent || "—").slice(0, 48))}</td></tr>`).join("");
+    content.innerHTML = `${pageHead("Activity & audit", "Chronological security events and Founder HQ action records from persisted audit collections.")}
+      ${panel("Founder session history", table(["Started", "Last active", "Expires", "State", "IP address", "Browser"], sessions, "No Founder sessions recorded."), `${number(sessionResult.sessions.length)} latest sessions`)}
+      ${panel("Event timeline", `<div class="toolbar"><input id="activitySearch" type="search" placeholder="Search actions and descriptions" value="${esc(state.activityQuery)}"><button class="button button-primary" id="activityApply">Search</button><button class="button" id="activityRefresh">Refresh</button></div>${table(["Category", "Event", "Actor", "Target", "Timestamp"], rows, "No events are available for this filter.")}${pagination(result.pagination.page, result.pagination.pages, "activity")}`, `${number(result.pagination.total)} events`)}`;
+    $("#activityApply").onclick = () => { state.activityQuery = $("#activitySearch").value.trim(); state.activityPage = 1; render().catch(showError); };
+    $("#activityRefresh").onclick = () => render().catch(showError);
+  }
+
+  async function renderAnnouncements() {
+    const result = await api("/announcements");
+    const cards = result.data.map(item => `<article class="announcement-card"><div class="panel-head"><h3>${esc(item.title)}</h3>${badge(item.status)}</div><p>${esc(item.message)}</p><small>Starts ${date(item.startsAt)} · Created ${date(item.createdAt)} · By ${esc(item.createdBy?.username || "Founder")}</small></article>`).join("");
+    content.innerHTML = `${pageHead("CEO communications", "Create a company announcement or review the existing platform announcement archive.", `<button class="button button-primary" id="newAnnouncement">＋ New announcement</button>`)}
+      ${panel("Announcement archive", cards || `<div class="empty-state">No announcements recorded yet.</div>`, `${number(result.data.length)} latest records`)}`;
+    $("#newAnnouncement").onclick = openAnnouncementModal;
+  }
+
+  function openAnnouncementModal() {
+    openModal("Create CEO announcement", `<div class="form-stack"><label for="announcementTitle">Title</label><input id="announcementTitle" maxlength="120" required><label for="announcementMessage">Message</label><textarea id="announcementMessage" maxlength="5000" required></textarea><label for="announcementStart">Publish start date (optional)</label><input id="announcementStart" type="datetime-local"><label for="announcementStatus">Status</label><select id="announcementStatus"><option value="published">Publish</option><option value="draft">Save draft</option></select><p class="form-message" role="status"></p><small class="muted">This stores a PlatformAnnouncement. Member delivery/read status and scheduled delivery are not available through this module.</small></div>`, "Save announcement", async node => {
+      const title = node.querySelector("#announcementTitle").value.trim();
+      const message = node.querySelector("#announcementMessage").value.trim();
+      if (title.length < 3 || message.length < 10) throw new Error("Title must have at least 3 characters and message at least 10.");
+      await api("/announcements", { method: "POST", body: { title, message, status: node.querySelector("#announcementStatus").value, startsAt: node.querySelector("#announcementStart").value || null } });
+      toast("Announcement saved.");
+      await renderAnnouncements();
+    });
+  }
+
+  async function render() {
+    content.innerHTML = `<div class="loading-state">Loading ${esc(labels[state.view] || "Founder HQ")}…</div>`;
+    const renderers = { overview: renderOverview, members: renderMembers, minutes: renderMinutes, referrals: renderReferrals, wallets: renderWallets, jobs: renderJobs, activity: renderActivity, announcements: renderAnnouncements };
+    await (renderers[state.view] || renderOverview)();
+  }
+
+  document.querySelectorAll(".nav-item[data-view]").forEach(button => button.addEventListener("click", () => setView(button.dataset.view)));
+  $("#menuToggle").addEventListener("click", () => {
+    const open = $("#sidebar").classList.toggle("open");
+    $("#menuToggle").setAttribute("aria-expanded", String(open));
+  });
+  $("#signOut").addEventListener("click", async () => {
+    try { await api("/auth/logout", { method: "POST", body: {} }); }
+    catch (error) { toast(error.message); return; }
+    location.replace("/login.html");
+  });
+  content.addEventListener("click", event => {
+    const button = event.target.closest("[data-page-action]");
+    if (!button || button.disabled) return;
+    state[`${button.dataset.pageAction}Page`] = Number(button.dataset.page);
+    render().catch(showError);
+  });
+
+  (async () => {
+    try {
+      const session = await api("/auth/session");
+      state.csrf = session.csrfToken;
+      state.founder = session.founder;
+      $("#founderAvatar").textContent = (session.founder.firstName || "F").slice(0, 1).toUpperCase();
+      await render();
+    } catch (error) {
+      if (!location.pathname.endsWith("login.html")) location.replace("/login.html");
+    }
+  })();
+})();
