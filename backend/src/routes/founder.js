@@ -442,6 +442,70 @@ router.get("/users", async (req, res) => {
   }
 });
 
+router.patch("/users/:id/status", csrfProtection, async (req, res) => {
+  if (!safeId(req.params.id)) {
+    return res.status(400).json({ success: false, message: "Invalid member ID." });
+  }
+
+  const status = req.body?.status;
+  const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+  if (!["active", "suspended"].includes(status)) {
+    return res.status(400).json({ success: false, message: "Status must be active or suspended." });
+  }
+  if (reason.length < 5 || reason.length > 500) {
+    return res.status(400).json({ success: false, message: "Provide an audit reason between 5 and 500 characters." });
+  }
+
+  const session = await mongoose.startSession();
+  let result;
+  try {
+    await session.withTransaction(async () => {
+      const member = await User.findOne({ _id: req.params.id, role: "user" }).session(session);
+      if (!member) {
+        const error = new Error("Member not found.");
+        error.statusCode = 404;
+        throw error;
+      }
+      if (member.status === status) {
+        const error = new Error(`Member account is already ${status}.`);
+        error.statusCode = 409;
+        throw error;
+      }
+
+      const previousStatus = member.status;
+      const previousSessionVersion = Number(member.sessionVersion || 0);
+      member.status = status;
+      member.sessionVersion = previousSessionVersion + 1;
+      await member.save({ session });
+      await audit(req, {
+        targetUserId: member._id,
+        action: status === "suspended" ? "member.suspend" : "member.activate",
+        reason,
+        before: { status: previousStatus, sessionVersion: previousSessionVersion },
+        after: { status, sessionVersion: member.sessionVersion }
+      }, session);
+      result = {
+        id: String(member._id),
+        status: member.status,
+        sessionVersion: member.sessionVersion
+      };
+    });
+    return res.json({
+      success: true,
+      message: status === "suspended" ? "Member account suspended." : "Member account reactivated.",
+      member: result
+    });
+  } catch (error) {
+    if (error.statusCode === 404 || error.statusCode === 409) {
+      return res.status(error.statusCode).json({ success: false, message: error.message });
+    }
+    console.error("Founder member status change failed:", error.message);
+    return res.status(503).json({ success: false, message: "Member account status could not be changed." });
+  } finally {
+    await session.endSession();
+  }
+});
+
 router.get("/users/:id", async (req, res) => {
   if (!safeId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid member ID." });
   try {

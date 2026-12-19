@@ -116,11 +116,41 @@
   async function renderMembers() {
     const params = new URLSearchParams({ page: state.membersPage, limit: 15, q: state.membersQuery, status: state.membersStatus });
     const result = await api(`/users?${params}`);
-    const rows = result.data.map(user => `<tr><td><span class="strong">${esc(user.fullName)}</span><span class="subline">@${esc(user.username)} · ${esc(user.email)}</span></td><td>${badge(user.status)}</td><td>${number(user.minutes.availableMinutes)} min</td><td>${esc(user.upline?.username || "—")}</td><td>${date(user.registeredAt)}</td><td><button class="inline-link" data-member="${esc(user.id)}">Inspect →</button></td></tr>`).join("");
-    content.innerHTML = `${pageHead("People & membership", "Inspect canonical member accounts, membership and referral context.")}
-      ${panel("Member directory", `<div class="toolbar"><input id="memberSearch" type="search" placeholder="Search name, username, email or ID" value="${esc(state.membersQuery)}"><select id="memberStatus"><option value="">All account statuses</option>${["active", "inactive", "suspended"].map(status => `<option value="${status}" ${state.membersStatus === status ? "selected" : ""}>${status}</option>`).join("")}</select><button class="button button-primary" id="memberApply">Search members</button></div>${table(["Member", "Account", "Minutes", "Upline", "Joined", "Profile"], rows, "No members match these filters.")}${pagination(result.pagination.page, result.pagination.pages, "members")}`, `${number(result.pagination.total)} members`)}`;
+    const rows = result.data.map(user => {
+      const nextStatus = user.status === "active" ? "suspended" : "active";
+      const actionLabel = nextStatus === "active" ? "Reactivate" : "Suspend";
+      const membership = user.membership
+        ? `${badge(user.membership.status)}<span class="subline">${esc(user.membership.planKey || "Membership")}</span>`
+        : `<span class="muted">No record</span>`;
+      return `<tr><td><span class="strong">${esc(user.fullName)}</span><span class="subline">@${esc(user.username)} · ${esc(user.email)}</span></td><td>${badge(user.status)}</td><td>${membership}</td><td>${number(user.minutes.availableMinutes)} min</td><td>${esc(user.upline?.username || "—")}</td><td>${date(user.registeredAt)}</td><td><button class="inline-link" data-member="${esc(user.id)}">Inspect →</button><button class="button button-small" data-member-status="${esc(user.id)}" data-status="${nextStatus}" data-name="${esc(user.fullName)}">${actionLabel}</button></td></tr>`;
+    }).join("");
+    content.innerHTML = `${pageHead("People & membership", "Account access and membership are separate: suspend or reactivate sign-in without granting, renewing, or removing a membership.")}
+      ${panel("Member directory", `<div class="toolbar"><input id="memberSearch" type="search" placeholder="Search name, username, email or ID" value="${esc(state.membersQuery)}"><select id="memberStatus"><option value="">All account statuses</option>${["active", "inactive", "suspended"].map(status => `<option value="${status}" ${state.membersStatus === status ? "selected" : ""}>${status}</option>`).join("")}</select><button class="button button-primary" id="memberApply">Search members</button></div>${table(["Member", "Account access", "Membership record", "Minutes", "Upline", "Joined", "Profile / access"], rows, "No members match these filters.")}${pagination(result.pagination.page, result.pagination.pages, "members")}`, `${number(result.pagination.total)} members`)}`;
     $("#memberApply").onclick = () => { state.membersQuery = $("#memberSearch").value.trim(); state.membersStatus = $("#memberStatus").value; state.membersPage = 1; render().catch(showError); };
     content.querySelectorAll("[data-member]").forEach(button => button.addEventListener("click", () => renderMember(button.dataset.member)));
+    content.querySelectorAll("[data-member-status]").forEach(button => button.addEventListener("click", () => {
+      openMemberStatusModal(button.dataset.memberStatus, button.dataset.status, button.dataset.name, renderMembers);
+    }));
+  }
+
+  function openMemberStatusModal(memberId, status, memberName, refresh) {
+    const suspending = status === "suspended";
+    const statusDescription = suspending
+      ? "This blocks sign-in and invalidates existing sessions for"
+      : "This restores sign-in access for";
+    openModal(
+      suspending ? "Suspend member account" : "Reactivate member account",
+      `<p class="muted">${suspending ? "This blocks sign-in and invalidates existing sessions for" : "This restores sign-in access for"} <strong>${esc(memberName)}</strong>.</p><p class="muted">Account access and membership are separate. This action does not grant, renew, cancel, or otherwise change membership.</p><div class="form-stack"><label for="memberStatusReason">Reason (5–500 characters)</label><textarea id="memberStatusReason" minlength="5" maxlength="500" required></textarea><p class="form-message" role="status"></p><small class="muted">This action is recorded in Founder HQ audit history.</small></div>`,
+      suspending ? "Suspend account" : "Reactivate account",
+      async node => {
+        const reason = node.querySelector("#memberStatusReason").value.trim();
+        if (reason.length < 5 || reason.length > 500) throw new Error("Provide a reason between 5 and 500 characters.");
+        if (!confirm(`${suspending ? "Suspend" : "Reactivate"} ${memberName}'s account?`)) throw new Error("Action cancelled.");
+        await api(`/users/${encodeURIComponent(memberId)}/status`, { method: "PATCH", body: { status, reason } });
+        toast(suspending ? "Member account suspended." : "Member account reactivated.");
+        await refresh();
+      }
+    );
   }
 
   async function renderMember(id) {
@@ -137,11 +167,16 @@
       </div>`;
     const jobCounts = Object.entries(member.jobRecords).map(([key, count]) => `<div class="profile-item"><small>${esc(key.replaceAll(/([A-Z])/g, " $1"))}</small><strong>${number(count)}</strong></div>`).join("");
     const events = member.founderActions.map(event => `<div class="event-line"><strong>${esc(event.action)}</strong><small>${esc(event.reason)} · ${date(event.createdAt)}</small></div>`).join("") || `<div class="empty-state">No Founder HQ actions on this member.</div>`;
-    content.innerHTML = `${pageHead(esc(member.firstName + " " + member.lastName), `Member profile · @${esc(member.username)}`, `<button class="button" id="backMembers">← Directory</button>`)}
+    const nextStatus = member.status === "active" ? "suspended" : "active";
+    const statusLabel = nextStatus === "active" ? "Reactivate account" : "Suspend account";
+    content.innerHTML = `${pageHead(esc(member.firstName + " " + member.lastName), `Member profile · @${esc(member.username)}`, `<button class="button" id="changeMemberStatus" data-status="${nextStatus}">${statusLabel}</button><button class="button" id="backMembers">← Directory</button>`)}
       ${panel("Account profile", detailRows)}${panel("Recorded work activity", `<div class="profile-grid">${jobCounts}</div>`, "Submission/application counts across services")}
       ${panel("Referral relationships", `<p class="muted">Current upline: <strong>${esc(member.upline?.username || "None")}</strong> · Downline count: <strong>${number(member.downlines.length)}</strong></p>${table(["Downline member", "Username", "Registered"], member.downlines.map(user => `<tr><td>${esc(name(user))}</td><td>@${esc(user.username)}</td><td>${date(user.createdAt)}</td></tr>`).join(""), "No downline members.")}`)}
       ${panel("Founder HQ action history", events)}`;
     $("#backMembers").onclick = () => renderMembers().catch(showError);
+    $("#changeMemberStatus").onclick = event => {
+      openMemberStatusModal(member.id, event.currentTarget.dataset.status, `${member.firstName} ${member.lastName}`, () => renderMember(id));
+    };
   }
 
   async function renderMinutes() {

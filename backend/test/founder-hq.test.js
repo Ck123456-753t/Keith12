@@ -17,6 +17,7 @@ const FounderSession = require("../src/models/FounderSession");
 const deviceAccess = require("../src/services/deviceAccessService");
 const securityEventChain = require("../src/services/securityEventChainService");
 const mongoose = require("mongoose");
+const Membership = require("../src/models/Membership");
 const founderRoutes = require("../src/routes/founder");
 
 const founderId = "507f1f77bcf86cd799439011";
@@ -36,6 +37,10 @@ const originals = {
   sessionUpdateOne: FounderSession.updateOne,
   authorizeRequestDevice: deviceAccess.authorizeRequestDevice,
   recordSecurityEvent: securityEventChain.recordSecurityEvent,
+  membershipMethods: Object.fromEntries(
+    ["create", "insertMany", "updateOne", "updateMany", "findOneAndUpdate", "deleteOne", "deleteMany", "replaceOne"]
+      .map(method => [method, Membership[method]])
+  ),
   startSession: mongoose.startSession
 };
 
@@ -48,9 +53,11 @@ let capturedAudits;
 let capturedReferrals;
 let userLookup;
 let founderProfile;
+let targetMember;
 let walletUpdateCount;
 let sessionActive;
 let sessionHistory;
+let membershipWriteCount;
 
 function tokenFor({ issuer = "primetask-founder-hq", audience = "primetask-founder-hq" } = {}) {
   return jwt.sign({ sub: founderId, sv: 0, jti: "founder-session-test-id" }, process.env.JWT_SECRET, {
@@ -102,8 +109,20 @@ beforeEach(() => {
   capturedReferrals = [];
   walletUpdateCount = 0;
   sessionActive = true;
+  membershipWriteCount = 0;
+  for (const method of Object.keys(originals.membershipMethods)) {
+    Membership[method] = async () => {
+      membershipWriteCount++;
+      throw new Error(`Unexpected membership write via ${method}`);
+    };
+  }
   sessionHistory = [{ createdAt: new Date(), lastSeenAt: new Date(), expiresAt: new Date(Date.now() + 60_000), revokedAt: null }];
   userLookup = new Map();
+  targetMember = {
+    _id: memberId, role: "user", status: "active", sessionVersion: 4, referredBy: null,
+    save: async function save() { return this; }
+  };
+  userLookup.set(memberId, targetMember);
   founderProfile = {
     _id: founderId, role: "founder", status: "active", sessionVersion: 0,
     firstName: "Founder", lastName: "Test", username: "founder", email: "founder@example.test",
@@ -123,9 +142,10 @@ beforeEach(() => {
   };
   User.findOne = filter => {
     const id = String(filter._id);
-    return queryResult(userLookup.get(id) || (id === memberId
+    const found = userLookup.get(id) || (id === memberId
       ? { _id: memberId, role: "user", referredBy: null }
-      : id === parentId ? { _id: parentId, role: "user", referredBy: null } : null));
+      : id === parentId ? { _id: parentId, role: "user", referredBy: null } : null);
+    return queryResult(filter.role && found?.role !== filter.role ? null : found);
   };
   User.findOneAndUpdate = async (_filter, update) => {
     walletUpdateCount++;
@@ -175,6 +195,9 @@ afterEach(() => {
   FounderSession.updateOne = originals.sessionUpdateOne;
   deviceAccess.authorizeRequestDevice = originals.authorizeRequestDevice;
   securityEventChain.recordSecurityEvent = originals.recordSecurityEvent;
+  for (const [method, original] of Object.entries(originals.membershipMethods)) {
+    Membership[method] = original;
+  }
   mongoose.startSession = originals.startSession;
 });
 
@@ -236,6 +259,65 @@ test("Founder profile picture mutation endpoints require CSRF protection", async
     const { response } = await request(path, { method, body, csrf: false });
     assert.equal(response.status, 403);
   }
+});
+
+test("Founder can suspend and reactivate account access without changing membership", async () => {
+  const suspended = await request(`/users/${memberId}/status`, {
+    method: "PATCH", body: { status: "suspended", reason: "Confirmed policy violation" }
+  });
+  assert.equal(suspended.response.status, 200);
+  assert.equal(suspended.body.member.status, "suspended");
+  assert.equal(suspended.body.member.sessionVersion, 5);
+  assert.equal(capturedAudits.length, 1);
+  assert.equal(String(capturedAudits[0].actorUserId), founderId);
+  assert.equal(String(capturedAudits[0].targetUserId), memberId);
+  assert.equal(capturedAudits[0].action, "member.suspend");
+  assert.equal(capturedAudits[0].reason, "Confirmed policy violation");
+  assert.deepEqual(capturedAudits[0].before, { status: "active", sessionVersion: 4 });
+  assert.deepEqual(capturedAudits[0].after, { status: "suspended", sessionVersion: 5 });
+
+  const activated = await request(`/users/${memberId}/status`, {
+    method: "PATCH", body: { status: "active", reason: "Suspension reviewed and cleared" }
+  });
+  assert.equal(activated.response.status, 200);
+  assert.equal(activated.body.member.status, "active");
+  assert.equal(activated.body.member.sessionVersion, 6);
+  assert.equal(capturedAudits.length, 2);
+  assert.equal(capturedAudits[1].action, "member.activate");
+  assert.deepEqual(capturedAudits[1].before, { status: "suspended", sessionVersion: 5 });
+  assert.deepEqual(capturedAudits[1].after, { status: "active", sessionVersion: 6 });
+  assert.equal(membershipWriteCount, 0, "account reactivation must not grant, renew, cancel, or alter membership");
+});
+
+test("Founder member status changes require CSRF, a reason, and an eligible member", async () => {
+  const noCsrf = await request(`/users/${memberId}/status`, {
+    method: "PATCH", csrf: false, body: { status: "suspended", reason: "Valid reason" }
+  });
+  assert.equal(noCsrf.response.status, 403);
+
+  const shortReason = await request(`/users/${memberId}/status`, {
+    method: "PATCH", body: { status: "suspended", reason: "no" }
+  });
+  assert.equal(shortReason.response.status, 400);
+
+  const longReason = await request(`/users/${memberId}/status`, {
+    method: "PATCH", body: { status: "suspended", reason: "x".repeat(501) }
+  });
+  assert.equal(longReason.response.status, 400);
+
+  const invalidStatus = await request(`/users/${memberId}/status`, {
+    method: "PATCH", body: { status: "inactive", reason: "Valid status change reason" }
+  });
+  assert.equal(invalidStatus.response.status, 400);
+
+  userLookup.set(parentId, { _id: parentId, role: "founder", status: "active", sessionVersion: 0 });
+  const protectedRole = await request(`/users/${parentId}/status`, {
+    method: "PATCH", body: { status: "suspended", reason: "Attempt to target founder" }
+  });
+  assert.equal(protectedRole.response.status, 404);
+  assert.equal(targetMember.status, "active");
+  assert.equal(targetMember.sessionVersion, 4);
+  assert.equal(capturedAudits.length, 0);
 });
 
 test("revoked Founder session is rejected server-side", async () => {
