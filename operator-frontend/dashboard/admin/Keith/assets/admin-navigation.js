@@ -16,7 +16,6 @@
     ["platform-revenue.html", "Platform Revenue", "$"],
     ["audit-logs.html", "Audit Logs", "≡"],
     ["security.html", "Security Center", "⛨"],
-    ["ai-control.html", "PrimeTask AI Control", "✦"],
     ["world/", "Admin World", "◈"],
     ["settings.html", "Settings", "⚙"],
     ["transcription-overview.html", "Transcription Overview", "▦"],
