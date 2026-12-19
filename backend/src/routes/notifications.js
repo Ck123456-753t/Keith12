@@ -4,6 +4,9 @@ const express = require("express");
 const mongoose = require("mongoose");
 const requireAuth = require("../middleware/requireAuth");
 const Notification = require("../models/Notification");
+const ChatConversation = require("../models/ChatConversation");
+const ChatMessage = require("../models/ChatMessage");
+const User = require("../models/User");
 
 const router = express.Router();
 
@@ -28,23 +31,87 @@ router.get("/", requireAuth, async (req, res) => {
       })
     ]);
 
+    const chatNotifications = notifications.filter((item) =>
+      item.type === "chat_message" && item.messageId && item.conversationId
+    );
+    const conversationIds = [...new Set(chatNotifications.map((item) =>
+      String(item.conversationId)
+    ))];
+    const privilegedUser = ["admin", "founder"].includes(req.user.role);
+    const conversations = conversationIds.length
+      ? await ChatConversation.find({
+        _id: { $in: conversationIds },
+        $or: [
+          { participantIds: req.user._id },
+          ...(privilegedUser ? [{ kind: "admin" }] : [])
+        ]
+      }).select("_id kind").lean()
+      : [];
+    const conversationById = new Map(conversations.map((conversation) => [
+      String(conversation._id), conversation
+    ]));
+    const authorizedConversationIds = conversations.map((conversation) => conversation._id);
+    const authorizedChatNotifications = chatNotifications.filter((item) =>
+      conversationById.has(String(item.conversationId))
+    );
+    const messageIds = [...new Set(authorizedChatNotifications.map((item) =>
+      String(item.messageId)
+    ))];
+    const messages = messageIds.length
+      ? await ChatMessage.find({
+        _id: { $in: messageIds },
+        conversationId: { $in: authorizedConversationIds }
+      }).select("_id senderId text").lean()
+      : [];
+    const messageById = new Map(messages.map((message) => [
+      String(message._id), message
+    ]));
+    const senderIds = [...new Set(messages
+      .filter((message) => message.senderId)
+      .map((message) => String(message.senderId)))];
+    const senders = senderIds.length
+      ? await User.find({ _id: { $in: senderIds } }).select("_id username role").lean()
+      : [];
+    const senderById = new Map(senders.map((sender) => [
+      String(sender._id), sender
+    ]));
+
     return res.json({
       success: true,
       unreadCount,
-      notifications: notifications.map((item) => ({
-        id: String(item._id),
-        type: item.type,
-        title: item.title || "PrimeTask Workspace",
-        body: item.body || "You have a new account notification.",
-        category: item.category || "account",
-        url: item.url || "/dashboard/",
-        conversationId: item.conversationId
-          ? String(item.conversationId)
-          : null,
-        messageId: item.messageId ? String(item.messageId) : null,
-        readAt: item.readAt || null,
-        createdAt: item.createdAt
-      }))
+      notifications: notifications.map((item) => {
+        const message = messageById.get(String(item.messageId));
+        const conversation = conversationById.get(String(item.conversationId));
+        const sender = message?.senderId
+          ? senderById.get(String(message.senderId))
+          : null;
+        const senderLabel = conversation?.kind === "admin" && sender &&
+          ["admin", "founder"].includes(sender.role)
+          ? "Admin"
+          : sender?.username
+            ? `@${sender.username}`
+            : "a member";
+        const isChatMessage = item.type === "chat_message";
+
+        return {
+          id: String(item._id),
+          type: item.type,
+          title: item.title || (isChatMessage
+            ? `New message from ${senderLabel}`
+            : "PrimeTask Workspace"),
+          body: item.body || (isChatMessage
+            ? message?.text || "Open PRIMECHAT to view your new message."
+            : "You have a new account notification."),
+          category: item.category || (isChatMessage ? "messages" : "account"),
+          url: item.url || "/dashboard/",
+          conversationId: item.conversationId
+            ? String(item.conversationId)
+            : null,
+          messageId: item.messageId ? String(item.messageId) : null,
+          readAt: item.readAt || null,
+          createdAt: item.createdAt
+        };
+      })
     });
   } catch (error) {
     console.error("Notification list error:", error.message);
