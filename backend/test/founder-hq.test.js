@@ -14,6 +14,7 @@ const MinuteTransaction = require("../src/models/TranscriptionMinuteTransaction"
 const FounderAudit = require("../src/models/FounderAuditLog");
 const ReferralHistory = require("../src/models/FounderReferralHistory");
 const FounderSession = require("../src/models/FounderSession");
+const UserSession = require("../src/models/UserSession");
 const SecurityEvent = require("../src/models/SecurityEvent");
 const Device = require("../src/models/Device");
 const DeviceRegistration = require("../src/models/DeviceRegistration");
@@ -53,6 +54,7 @@ const originals = {
   sessionFindOne: FounderSession.findOne,
   sessionFind: FounderSession.find,
   sessionUpdateOne: FounderSession.updateOne,
+  userSessionUpdateMany: UserSession.updateMany,
   authorizeRequestDevice: deviceAccess.authorizeRequestDevice,
   recordSecurityEvent: securityEventChain.recordSecurityEvent,
   membershipMethods: Object.fromEntries(
@@ -146,7 +148,7 @@ beforeEach(() => {
       throw new Error(`Unexpected membership write via ${method}`);
     };
   }
-  sessionHistory = [{ createdAt: new Date(), lastSeenAt: new Date(), expiresAt: new Date(Date.now() + 60_000), revokedAt: null }];
+  sessionHistory = [{ createdAt: new Date(), lastSeenAt: new Date(), expiresAt: null, revokedAt: null }];
   userLookup = new Map();
   pendingTransfer = null;
   oldRegistration = null;
@@ -219,8 +221,9 @@ beforeEach(() => {
   });
   FounderSession.updateOne = async filter => {
     if (filter.tokenId === "founder-session-test-id") sessionActive = false;
-    return { modifiedCount: 1 };
+    return { matchedCount: 1, modifiedCount: 1 };
   };
+  UserSession.updateMany = async () => ({ matchedCount: 1, modifiedCount: 1 });
   deviceAccess.authorizeRequestDevice = async () => ({ allowed: true });
   securityEventChain.recordSecurityEvent = async event => {
     capturedSecurityEvents.push(event);
@@ -274,6 +277,7 @@ afterEach(() => {
   FounderSession.findOne = originals.sessionFindOne;
   FounderSession.find = originals.sessionFind;
   FounderSession.updateOne = originals.sessionUpdateOne;
+  UserSession.updateMany = originals.userSessionUpdateMany;
   deviceAccess.authorizeRequestDevice = originals.authorizeRequestDevice;
   securityEventChain.recordSecurityEvent = originals.recordSecurityEvent;
   for (const [method, original] of Object.entries(originals.membershipMethods)) {
@@ -508,14 +512,14 @@ test("revoked Founder session is rejected server-side", async () => {
   sessionActive = false;
   const { response, body } = await request("/auth/session");
   assert.equal(response.status, 401);
-  assert.match(body.message, /revoked or expired/i);
+  assert.match(body.message, /revoked/i);
 });
 
 test("security view returns persisted Founder session history", async () => {
   const { response, body } = await request("/security/sessions");
   assert.equal(response.status, 200);
   assert.equal(body.sessions.length, 1);
-  assert.ok(body.sessions[0].expiresAt);
+  assert.equal(body.sessions[0].expiresAt, null);
 });
 
 test("logout revokes the persisted Founder session before clearing cookies", async () => {
@@ -524,7 +528,7 @@ test("logout revokes the persisted Founder session before clearing cookies", asy
   assert.equal(body.success, true);
   const afterLogout = await request("/auth/session");
   assert.equal(afterLogout.response.status, 401);
-  assert.match(afterLogout.body.message, /revoked or expired/i);
+  assert.match(afterLogout.body.message, /revoked/i);
 });
 
 test("minute adjustment requires CSRF, reason, and valid positive whole minutes", async () => {

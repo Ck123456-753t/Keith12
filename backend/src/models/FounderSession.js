@@ -6,7 +6,7 @@ const schema = new mongoose.Schema({
   founderId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, immutable: true, index: true },
   tokenId: { type: String, required: true, unique: true, immutable: true, maxlength: 80 },
   createdAt: { type: Date, default: Date.now, immutable: true },
-  expiresAt: { type: Date, required: true, immutable: true },
+  expiresAt: { type: Date, default: null, immutable: true },
   lastSeenAt: { type: Date, default: Date.now },
   revokedAt: { type: Date, default: null },
   revokedReason: { type: String, default: "", maxlength: 200 },
@@ -15,6 +15,6 @@ const schema = new mongoose.Schema({
 }, { timestamps: true, versionKey: false });
 
 schema.index({ founderId: 1, createdAt: -1 });
-schema.index({ founderId: 1, revokedAt: 1, expiresAt: 1 });
+schema.index({ founderId: 1, revokedAt: 1 });
 
 module.exports = mongoose.models.FounderSession || mongoose.model("FounderSession", schema);

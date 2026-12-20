@@ -54,7 +54,7 @@ test("device cookie uses secure HTTP-only settings in production", () => {
     assert.equal(options.secure, true);
     assert.equal(options.sameSite, "lax");
     assert.equal(options.path, "/");
-    assert.equal(options.maxAge, 365 * 24 * 60 * 60 * 1000);
+    assert.equal(options.maxAge, 400 * 24 * 60 * 60 * 1000);
   } finally {
     if (previous === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = previous;
@@ -75,6 +75,11 @@ test("device cookie uses local-development settings outside production", () => {
     if (previous === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = previous;
   }
+});
+
+test("device authorization cookie does not expire from elapsed time", () => {
+  assert.equal(service.DEVICE_COOKIE_MAX_AGE, 400 * 24 * 60 * 60 * 1000);
+  assert.ok(service.DEVICE_COOKIE_MAX_AGE > 0);
 });
 
 
@@ -111,7 +116,7 @@ test("sets a shared production device cookie for both PrimeTask portals", () => 
         sameSite: "lax",
         path: "/",
         domain: ".primetaskworkspace.com",
-        maxAge: 365 * 24 * 60 * 60 * 1000
+        maxAge: service.DEVICE_COOKIE_MAX_AGE
       });
     }
   } finally {

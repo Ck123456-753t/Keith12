@@ -7,6 +7,9 @@ const PORTAL_HOSTS = new Set([
   "www.primetaskworkspace.com",
   "operator.primetaskworkspace.com"
 ]);
+// Renewed on authenticated requests, so this rolling browser-cookie lifetime
+// does not impose server-side expiration on an active session.
+const PERSISTENT_SESSION_COOKIE_MAX_AGE = 400 * 24 * 60 * 60 * 1000;
 
 function requestOriginHost(req) {
   // Use the host through which the browser reached the API. Vercel's external
@@ -77,6 +80,7 @@ module.exports = {
   DEFAULT_PRODUCTION_COOKIE_DOMAIN,
   PORTAL_ROOT_DOMAIN,
   PORTAL_HOSTS,
+  PERSISTENT_SESSION_COOKIE_MAX_AGE,
   isPrimeTaskPortalHost,
   cookieDomainForRequest,
   cookieOptions

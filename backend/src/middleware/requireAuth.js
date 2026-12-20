@@ -1,6 +1,11 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const UserSession = require("../models/UserSession");
 const deviceAccessService = require("../services/deviceAccessService");
+const {
+  cookieOptions,
+  PERSISTENT_SESSION_COOKIE_MAX_AGE
+} = require("../services/authCookiePolicy");
 
 module.exports = async function requireAuth(req, res, next) {
   // A trusted upstream portal guard may already have authenticated this
@@ -52,10 +57,39 @@ module.exports = async function requireAuth(req, res, next) {
       });
     }
 
+    if (!payload.jti || !payload.did) {
+      return res.status(401).json({
+        success: false,
+        message: "Your session must be renewed. Please sign in again."
+      });
+    }
+
+    const isLogout = req.method === "POST" && req.path === "/logout";
+    const activeSession = isLogout
+      ? null
+      : await UserSession.findOne({
+          userId: user._id,
+          tokenId: payload.jti,
+          revokedAt: null
+        }).select("_id deviceId");
+
+    if (isLogout) {
+      req.user = user;
+      req.authenticated = true;
+      return next();
+    }
+
+    if (!activeSession) {
+      return res.status(401).json({
+        success: false,
+        message: "Your session has been revoked. Please sign in again."
+      });
+    }
+
     let deviceAccess;
 
     try {
-      deviceAccess = await deviceAccessService.authorizeRequestDevice(req, user);
+      deviceAccess = await deviceAccessService.authorizeRequestDevice(req, user, res);
     } catch (deviceError) {
       console.error("Protected-request device verification failed.");
       return res.status(503).json({
@@ -71,6 +105,24 @@ module.exports = async function requireAuth(req, res, next) {
         message: deviceAccess.message || "This browser is not authorized."
       });
     }
+
+    if (
+      String(deviceAccess.deviceId) !== String(activeSession.deviceId) ||
+      String(payload.did) !== String(activeSession.deviceId)
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: "Your session is not bound to this device. Please sign in again."
+      });
+    }
+
+    await UserSession.updateOne(
+      { _id: activeSession._id, revokedAt: null },
+      { $set: { lastSeenAt: new Date() } }
+    );
+    res.cookie("ptw_session", token, cookieOptions(req, {
+      maxAge: PERSISTENT_SESSION_COOKIE_MAX_AGE
+    }));
 
     req.user = user;
     req.authenticated = true;

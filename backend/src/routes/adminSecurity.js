@@ -12,7 +12,9 @@ const Device = require("../models/Device");
 const DeviceRegistration = require("../models/DeviceRegistration");
 const DeviceTransferRequest = require("../models/DeviceTransferRequest");
 const User = require("../models/User");
+const UserSession = require("../models/UserSession");
 const SecurityEvent = require("../models/SecurityEvent");
+const pushOutboxWorker = require("../services/pushOutboxWorker");
 
 const router = express.Router();
 
@@ -260,6 +262,7 @@ router.post("/devices/transfers/:requestId/approve", async (req, res) => {
     session = await mongoose.startSession();
 
     let approved;
+    let approvalNotificationId;
 
     await session.withTransaction(async () => {
       const transfer = await DeviceTransferRequest.findById(
@@ -368,6 +371,12 @@ router.post("/devices/transfers/:requestId/approve", async (req, res) => {
 
       await newRegistration.save({ session });
 
+      await UserSession.updateMany(
+        { userId: transfer.userId, deviceId: transfer.oldDeviceId, revokedAt: null },
+        { $set: { revokedAt: now, revokedReason: "Device transfer approved" } },
+        { session }
+      );
+
       transfer.status = "approved";
       transfer.reviewedByAdminId = req.user._id;
       transfer.reviewedAt = now;
@@ -388,7 +397,7 @@ router.post("/devices/transfers/:requestId/approve", async (req, res) => {
         message: `Administrator approved a browser transfer. Reason: ${reason}`
       }, { session });
 
-      await createAccountNotification({
+      const approvalNotification = await createAccountNotification({
         recipientId: transfer.userId,
         type: "account_security",
         title: "Device transfer approved",
@@ -398,6 +407,7 @@ router.post("/devices/transfers/:requestId/approve", async (req, res) => {
         dedupeKey: `security:device-transfer:${transfer._id}:approved`,
         session
       });
+      approvalNotificationId = approvalNotification._id;
 
       approved = {
         requestId: transfer._id,
@@ -408,6 +418,11 @@ router.post("/devices/transfers/:requestId/approve", async (req, res) => {
         reviewedAt: now
       };
     });
+
+    if (approvalNotificationId) {
+      await pushOutboxWorker.dispatchPushNotificationImmediately(approvalNotificationId)
+        .catch(error => console.error("Transfer approval push dispatch failed:", error.message));
+    }
 
     return res.json({
       success: true,

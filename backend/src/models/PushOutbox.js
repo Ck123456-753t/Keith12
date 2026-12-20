@@ -40,6 +40,10 @@ const pushOutboxSchema = new mongoose.Schema({
     type: String,
     maxlength: 500,
     default: null
+  },
+  pendingSubscriptionIds: {
+    type: [mongoose.Schema.Types.ObjectId],
+    default: undefined
   }
 }, {
   timestamps: true,

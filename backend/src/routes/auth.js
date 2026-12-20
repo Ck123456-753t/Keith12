@@ -5,38 +5,42 @@ const crypto = require("node:crypto");
 const rateLimit = require("express-rate-limit");
 
 const User = require("../models/User");
+const UserSession = require("../models/UserSession");
 const passwordResetEmailService = require("../services/passwordResetEmailService");
 const PlatformSetting = require("../models/PlatformSetting");
 const securityEventChainService = require("../services/securityEventChainService");
 const deviceAccessService = require("../services/deviceAccessService");
 const requireAuth = require("../middleware/requireAuth");
-const { cookieOptions } = require("../services/authCookiePolicy");
+const {
+  cookieOptions,
+  PERSISTENT_SESSION_COOKIE_MAX_AGE
+} = require("../services/authCookiePolicy");
 const { matchesOperatorCredentials } = require("../middleware/portalAccess");
 
 const router = express.Router();
 
 const COOKIE_NAME = "ptw_session";
-const TOKEN_LIFETIME = "1d";
 
-function createToken(user) {
+function createToken(user, { tokenId, deviceId }) {
   return jwt.sign(
     {
       sub: user._id.toString(),
       role: user.role,
-      sv: Number(user.sessionVersion || 0)
+      sv: Number(user.sessionVersion || 0),
+      jti: tokenId,
+      did: String(deviceId)
     },
     process.env.JWT_SECRET,
     {
-      expiresIn: TOKEN_LIFETIME,
       issuer: "primetask-workspace",
       audience: "primetask-workspace-users"
     }
   );
 }
 
-function setSessionCookie(req, res, token, remember = false) {
+function setSessionCookie(req, res, token) {
   res.cookie(COOKIE_NAME, token, cookieOptions(req, {
-    maxAge: remember ? 7 * 24 * 60 * 60 * 1000 : undefined
+    maxAge: PERSISTENT_SESSION_COOKIE_MAX_AGE
   }));
 }
 
@@ -465,7 +469,7 @@ router.post("/login", async (req, res) => {
       operatorLogin ? req.body?.email : req.body?.identifier
     ).toLowerCase();
     const password = req.body.password;
-    const remember = req.body.remember === true;
+    // All account sessions are server-revocable and have no time-based expiry.
 
     if (
       !identifier ||
@@ -598,9 +602,20 @@ router.post("/login", async (req, res) => {
       });
     }
 
-    const token = createToken(user);
+    const tokenId = crypto.randomUUID();
+    await UserSession.create({
+      userId: user._id,
+      tokenId,
+      deviceId: deviceAccess.deviceId,
+      ipAddress: req.ip || null,
+      userAgent: String(req.get("user-agent") || "").slice(0, 1000) || null
+    });
+    const token = createToken(user, {
+      tokenId,
+      deviceId: deviceAccess.deviceId
+    });
 
-    setSessionCookie(req, res, token, remember);
+    setSessionCookie(req, res, token);
 
     const redirectUrl = operatorLogin
       ? (user.role === "notes_operator"
@@ -637,6 +652,13 @@ router.post("/logout", async (req, res) => {
         audience: "primetask-workspace-users"
       });
 
+      if (payload.jti) {
+        await UserSession.updateOne(
+          { userId: payload.sub, tokenId: payload.jti, revokedAt: null },
+          { $set: { revokedAt: new Date(), revokedReason: "User sign-out" } }
+        );
+      }
+
       await recordAuthSecurityEvent(req, {
         eventType: "logout",
         severity: "info",
@@ -644,12 +666,17 @@ router.post("/logout", async (req, res) => {
         userId: payload.sub,
         message: "User signed out."
       });
-    } catch {
+    } catch (error) {
       // Invalid or expired sessions must still be cleared.
+      if (error.name !== "JsonWebTokenError" && error.name !== "TokenExpiredError" && error.name !== "NotBeforeError") {
+        console.error("Session revocation on logout failed:", error.message);
+        return res.status(503).json({ success: false, message: "Sign-out could not be confirmed. Please retry." });
+      }
     }
   }
 
-  res.clearCookie(COOKIE_NAME, cookieOptions(req));
+    res.clearCookie(COOKIE_NAME, cookieOptions(req));
+    require("../services/deviceCredentialService").clearDeviceCookie(res, req);
 
   return res.json({
     success: true,

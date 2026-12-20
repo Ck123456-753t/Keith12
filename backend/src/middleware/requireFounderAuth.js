@@ -4,6 +4,10 @@ const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const FounderSession = require("../models/FounderSession");
 const deviceAccessService = require("../services/deviceAccessService");
+const {
+  cookieOptions,
+  PERSISTENT_SESSION_COOKIE_MAX_AGE
+} = require("../services/authCookiePolicy");
 
 const COOKIE_NAME = "ptw_founder_session";
 
@@ -26,14 +30,21 @@ function createRequireFounderAuth({ UserModel = User, SessionModel = FounderSess
         return res.status(403).json({ success: false, message: "Founder access is not authorized." });
       }
 
-      if (!payload.jti) return res.status(401).json({ success: false, message: "Founder session is invalid or expired." });
-      const sessionRecord = await SessionModel.findOne({
-        founderId: user._id,
-        tokenId: payload.jti,
-        revokedAt: null,
-        expiresAt: { $gt: new Date() }
-      }).select("_id lastSeenAt");
-      if (!sessionRecord) return res.status(401).json({ success: false, message: "Founder session is revoked or expired." });
+      if (!payload.jti) return res.status(401).json({ success: false, message: "Founder session is invalid." });
+      const isLogout = req.method === "POST" && req.originalUrl?.split("?")[0].endsWith("/auth/logout");
+      const sessionRecord = isLogout
+        ? null
+        : await SessionModel.findOne({
+            founderId: user._id,
+            tokenId: payload.jti,
+            revokedAt: null
+          }).select("_id lastSeenAt");
+      if (!isLogout && !sessionRecord) return res.status(401).json({ success: false, message: "Founder session is revoked." });
+      if (isLogout) {
+        req.user = user;
+        req.authenticated = true;
+        return next();
+      }
       if (!sessionRecord.lastSeenAt || Date.now() - new Date(sessionRecord.lastSeenAt).getTime() > 5 * 60 * 1000) {
         await SessionModel.updateOne(
           { _id: sessionRecord._id, revokedAt: null },
@@ -41,7 +52,7 @@ function createRequireFounderAuth({ UserModel = User, SessionModel = FounderSess
         );
       }
 
-      const device = await deviceService.authorizeRequestDevice(req, user);
+      const device = await deviceService.authorizeRequestDevice(req, user, res);
       if (!device?.allowed) {
         return res.status(device?.status || 403).json({
           success: false,
@@ -50,12 +61,16 @@ function createRequireFounderAuth({ UserModel = User, SessionModel = FounderSess
         });
       }
 
+      res.cookie(COOKIE_NAME, token, cookieOptions(req, {
+        maxAge: PERSISTENT_SESSION_COOKIE_MAX_AGE
+      }));
+
       req.user = user;
       req.authenticated = true;
       return next();
     } catch (error) {
       if (["JsonWebTokenError", "TokenExpiredError", "NotBeforeError"].includes(error?.name)) {
-        return res.status(401).json({ success: false, message: "Founder session is invalid or expired." });
+        return res.status(401).json({ success: false, message: "Founder session is invalid." });
       }
       console.error("Founder authentication verification failed:", error?.message);
       return res.status(503).json({ success: false, message: "Founder access verification is temporarily unavailable." });

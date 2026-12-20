@@ -36,16 +36,18 @@ const DeviceTransferRequest = require("../models/DeviceTransferRequest");
 const SecurityEvent = require("../models/SecurityEvent");
 const FounderAuditLog = require("../models/FounderAuditLog");
 const FounderSession = require("../models/FounderSession");
+const UserSession = require("../models/UserSession");
 const FounderReferralHistory = require("../models/FounderReferralHistory");
 const PlatformAnnouncement = require("../models/PlatformAnnouncement");
 const securityEventChain = require("../services/securityEventChainService");
 const { createAccountNotification } = require("../services/accountNotificationService");
 const { COOKIE_NAME, createRequireFounderAuth, csrfProtection } = require("../middleware/requireFounderAuth");
 const deviceAccessService = require("../services/deviceAccessService");
+const { PERSISTENT_SESSION_COOKIE_MAX_AGE } = require("../services/authCookiePolicy");
+const pushOutboxWorker = require("../services/pushOutboxWorker");
 
 const router = express.Router();
 const requireFounderAuth = createRequireFounderAuth();
-const SESSION_SECONDS = 8 * 60 * 60;
 const PROFILE_IMAGE_MAX_BYTES = 3 * 1024 * 1024;
 const moneyWallets = [
   { name: "Workspace", model: Wallet, transactionModel: WalletTransaction, balanceField: "availableBalanceCents", pendingField: "pendingEarningsCents" },
@@ -188,22 +190,20 @@ function activityDescription(event) {
 
 async function sendFounderSession(req, res, user) {
   const tokenId = crypto.randomUUID();
-  const expiresAt = new Date(Date.now() + SESSION_SECONDS * 1000);
   await FounderSession.create({
     founderId: user._id,
     tokenId,
-    expiresAt,
     ipAddress: String(req.ip || "").slice(0, 100) || null,
     userAgent: String(req.get("user-agent") || "").slice(0, 1000) || null
   });
   const token = jwt.sign(
     { sub: String(user._id), sv: Number(user.sessionVersion || 0), jti: tokenId },
     process.env.JWT_SECRET,
-    { expiresIn: SESSION_SECONDS, issuer: "primetask-founder-hq", audience: "primetask-founder-hq" }
+    { issuer: "primetask-founder-hq", audience: "primetask-founder-hq" }
   );
   const csrf = crypto.randomBytes(32).toString("base64url");
-  res.cookie(COOKIE_NAME, token, cookieOptions(req, SESSION_SECONDS * 1000));
-  res.cookie("ptw_founder_csrf", csrf, { ...cookieOptions(req, SESSION_SECONDS * 1000), httpOnly: false });
+  res.cookie(COOKIE_NAME, token, cookieOptions(req, PERSISTENT_SESSION_COOKIE_MAX_AGE));
+  res.cookie("ptw_founder_csrf", csrf, { ...cookieOptions(req, PERSISTENT_SESSION_COOKIE_MAX_AGE), httpOnly: false });
   return csrf;
 }
 
@@ -293,6 +293,7 @@ router.post("/device-transfers/:requestId/:decision", csrfProtection, async (req
   }
 
   let session;
+  let approvedNotificationId = null;
   try {
     session = await mongoose.startSession();
     let reviewed;
@@ -379,6 +380,11 @@ router.post("/device-transfers/:requestId/:decision", csrfProtection, async (req
           reviewedByAdminId: req.user._id
         });
         await newRegistration.save({ session });
+        await UserSession.updateMany(
+          { userId: transfer.userId, deviceId: transfer.oldDeviceId, revokedAt: null },
+          { $set: { revokedAt: now, revokedReason: "Device transfer approved" } },
+          { session }
+        );
         transfer.status = "approved";
         transfer.approvedAt = now;
         reviewed = { status: transfer.status };
@@ -429,7 +435,7 @@ router.post("/device-transfers/:requestId/:decision", csrfProtection, async (req
         message: `Founder ${decision === "approve" ? "approved" : "rejected"} a device transfer for ${memberLabel} from ${oldDeviceLabel} to ${proposedDeviceLabel}.`
       }, { session });
 
-      await createAccountNotification({
+      const approvalNotification = await createAccountNotification({
         recipientId: transfer.userId,
         type: "account_security",
         title: `Device transfer ${decision === "approve" ? "approved" : "rejected"}`,
@@ -441,8 +447,16 @@ router.post("/device-transfers/:requestId/:decision", csrfProtection, async (req
         dedupeKey: `security:device-transfer:${transfer._id}:${decision === "approve" ? "approved" : "rejected"}`,
         session
       });
+      if (decision === "approve") {
+        approvedNotificationId = approvalNotification._id;
+      }
       reviewed = { status: transfer.status, reviewedAt: now };
     });
+    if (approvedNotificationId) {
+      await pushOutboxWorker
+        .dispatchPushNotificationImmediately(approvedNotificationId)
+        .catch(error => console.error("Transfer approval push dispatch failed:", error.message));
+    }
     return res.json({ success: true, message: `Device transfer ${decision === "approve" ? "approved" : "rejected"}.`, data: reviewed });
   } catch (error) {
     if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message });
@@ -582,10 +596,20 @@ router.post("/auth/logout", csrfProtection, async (req, res) => {
     const payload = jwt.verify(req.cookies[COOKIE_NAME], process.env.JWT_SECRET, {
       issuer: "primetask-founder-hq", audience: "primetask-founder-hq"
     });
-    await FounderSession.updateOne(
+    const revoked = await FounderSession.updateOne(
       { founderId: req.user._id, tokenId: payload.jti, revokedAt: null },
       { $set: { revokedAt: new Date(), revokedReason: "Founder sign-out" } }
     );
+    if (revoked.matchedCount !== 1 && revoked.modifiedCount !== 1) {
+      const alreadyRevoked = await FounderSession.findOne({
+        founderId: req.user._id,
+        tokenId: payload.jti,
+        revokedAt: { $ne: null }
+      }).select("_id");
+      if (!alreadyRevoked) {
+        return res.status(503).json({ success: false, message: "Sign-out could not be confirmed. Retry." });
+      }
+    }
     await securityEventChain.recordSecurityEvent({
       eventType: "logout", severity: "info", outcome: "success", userId: req.user._id,
       ipAddress: req.ip || null, userAgent: String(req.get("user-agent") || "").slice(0, 1000) || null,
@@ -596,8 +620,8 @@ router.post("/auth/logout", csrfProtection, async (req, res) => {
     console.error("Founder logout audit failed:", error.message);
     return res.status(503).json({ success: false, message: "Sign-out could not be recorded. Try again." });
   }
-  res.clearCookie(COOKIE_NAME, cookieOptions(req));
-  res.clearCookie("ptw_founder_csrf", cookieOptions(req));
+  res.clearCookie(COOKIE_NAME, cookieOptions(req, PERSISTENT_SESSION_COOKIE_MAX_AGE));
+  res.clearCookie("ptw_founder_csrf", { ...cookieOptions(req, PERSISTENT_SESSION_COOKIE_MAX_AGE), httpOnly: false });
   return res.json({ success: true });
 });
 
@@ -1098,7 +1122,10 @@ router.get("/security/sessions", async (req, res) => {
       .sort({ createdAt: -1 }).limit(100)
       .select("createdAt lastSeenAt expiresAt revokedAt revokedReason ipAddress userAgent")
       .lean();
-    return res.json({ success: true, sessions });
+    return res.json({
+      success: true,
+      sessions: sessions.map(({ expiresAt, ...session }) => ({ ...session, expiresAt: null }))
+    });
   } catch (error) {
     console.error("Founder session history query failed:", error.message);
     return res.status(503).json({ success: false, message: "Founder session history is temporarily unavailable." });

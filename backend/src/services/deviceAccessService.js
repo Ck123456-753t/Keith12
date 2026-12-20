@@ -5,6 +5,7 @@ const mongoose = require("mongoose");
 const Device = require("../models/Device");
 const DeviceRegistration = require("../models/DeviceRegistration");
 const DeviceTransferRequest = require("../models/DeviceTransferRequest");
+const User = require("../models/User");
 
 const { identifyDevice } = require("./deviceIdentityService");
 
@@ -71,6 +72,29 @@ function deviceIdentityFields(identity) {
   );
 }
 
+async function notifyFoundersOfTransferRequest(transferRequest, session) {
+  const founderAccounts = await User.find({
+    role: "founder",
+    status: "active"
+  }).select("_id").session(session);
+
+  const notificationIds = [];
+  for (const founder of founderAccounts) {
+    const notification = await createAccountNotification({
+      recipientId: founder._id,
+      type: "account_security",
+      title: "Device transfer approval required",
+      body: "A member requested authorization for a new device. Review it in Founder HQ Security.",
+      category: "security",
+      url: "/founder/",
+      dedupeKey: `security:device-transfer:${transferRequest._id}:request:${transferRequest.requestCount}:founder:${founder._id}`,
+      session
+    });
+    notificationIds.push(String(notification._id));
+  }
+  return notificationIds;
+}
+
 async function authorizeLoginDevice(req, res, user) {
   let credential = req.cookies?.[DEVICE_COOKIE_NAME] || null;
   let newCredential = false;
@@ -125,6 +149,25 @@ async function authorizeLoginDevice(req, res, user) {
       const registrationForTransfer =
         activeRegistration || previousRegistration;
 
+      if (
+        device &&
+        activeRegistration &&
+        activeRegistration.deviceId.equals(device._id)
+      ) {
+        await Device.updateOne(
+          { _id: device._id, status: "active" },
+          { $set: { lastSeenAt: now, lastKnownIp: metadata.ipAddress, lastUserAgent: metadata.userAgent, ...deviceIdentityFields(metadata.identity) } },
+          { session }
+        );
+        await DeviceRegistration.updateOne(
+          { _id: activeRegistration._id, status: "active" },
+          { $set: { lastSeenAt: now } },
+          { session }
+        );
+        result = { allowed: true, deviceId: device._id };
+        return;
+      }
+
       if (device?.status === "banned") {
         await securityChain.recordSecurityEvent({
           eventType: "device_access_denied",
@@ -145,34 +188,6 @@ async function authorizeLoginDevice(req, res, user) {
           code: "DEVICE_BANNED",
           message: "This browser is blocked from accessing PrimeTask Workspace."
         };
-        return;
-      }
-
-      if (
-        device &&
-        activeRegistration &&
-        activeRegistration.deviceId.equals(device._id)
-      ) {
-        await Device.updateOne(
-          { _id: device._id },
-          {
-            $set: {
-              lastSeenAt: now,
-              lastKnownIp: metadata.ipAddress,
-              lastUserAgent: metadata.userAgent,
-              ...deviceIdentityFields(metadata.identity)
-            }
-          },
-          { session }
-        );
-
-        await DeviceRegistration.updateOne(
-          { _id: activeRegistration._id, status: "active" },
-          { $set: { lastSeenAt: now } },
-          { session }
-        );
-
-        result = { allowed: true, deviceId: device._id };
         return;
       }
 
@@ -224,6 +239,12 @@ async function authorizeLoginDevice(req, res, user) {
       }).session(session);
 
       if (pendingRequest) {
+        result = {
+          allowed: false,
+          status: 403,
+          code: "DEVICE_TRANSFER_PENDING",
+          message: "This account is registered to another browser. Your device transfer is awaiting administrator review."
+        };
         if (pendingRequest.proposedDeviceId.equals(device._id)) {
           pendingRequest.requestCount += 1;
           pendingRequest.failedAttempts += 1;
@@ -246,6 +267,7 @@ async function authorizeLoginDevice(req, res, user) {
             requestId: req.id || null,
             message: "Login blocked while browser transfer awaits administrator review."
           }, { session });
+          result.founderNotificationIds = await notifyFoundersOfTransferRequest(pendingRequest, session);
         } else {
           await securityChain.recordSecurityEvent({
             eventType: "device_access_denied",
@@ -261,12 +283,6 @@ async function authorizeLoginDevice(req, res, user) {
           }, { session });
         }
 
-        result = {
-          allowed: false,
-          status: 403,
-          code: "DEVICE_TRANSFER_PENDING",
-          message: "This account is registered to another browser. Your device transfer is awaiting administrator review."
-        };
         return;
       }
 
@@ -311,16 +327,28 @@ async function authorizeLoginDevice(req, res, user) {
         session
       });
 
+      const founderNotificationIds = await notifyFoundersOfTransferRequest(transferRequest, session);
+
       result = {
         allowed: false,
         status: 403,
         code: "DEVICE_TRANSFER_PENDING",
-        message: "This account is registered to another browser. Your device transfer is awaiting administrator review."
+        message: "This account is registered to another browser. Your device transfer is awaiting administrator review.",
+        founderNotificationIds
       };
     });
 
     if (newCredential) {
       setDeviceCookie(res, credential, req);
+    }
+
+    if (result?.founderNotificationIds?.length) {
+      const pushOutboxWorker = require("./pushOutboxWorker");
+      await Promise.all(result.founderNotificationIds.map(notificationId =>
+        pushOutboxWorker.dispatchPushNotificationImmediately(notificationId)
+          .catch(error => console.error("Founder transfer push dispatch failed:", error.message))
+      ));
+      delete result.founderNotificationIds;
     }
 
     return result;
@@ -331,7 +359,7 @@ async function authorizeLoginDevice(req, res, user) {
 
 
 
-async function authorizeRequestDevice(req, user) {
+async function authorizeRequestDevice(req, user, res = req.res) {
   const credential = req.cookies?.[DEVICE_COOKIE_NAME];
 
   if (!credential) {
@@ -513,13 +541,10 @@ async function authorizeRequestDevice(req, user) {
         };
         return;
       }
-
-      result = {
-        allowed: true,
-        deviceId: device._id
-      };
+      result = { allowed: true, deviceId: device._id };
     });
 
+    if (result?.allowed && res) setDeviceCookie(res, credential, req);
     return result;
   } finally {
     if (session) {

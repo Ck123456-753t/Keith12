@@ -1,10 +1,13 @@
 "use strict";
 
 const crypto = require("node:crypto");
-const { cookieOptions } = require("./authCookiePolicy");
+const {
+  cookieOptions,
+  PERSISTENT_SESSION_COOKIE_MAX_AGE
+} = require("./authCookiePolicy");
 
 const DEVICE_COOKIE_NAME = "ptw_device";
-const DEVICE_COOKIE_MAX_AGE = 365 * 24 * 60 * 60 * 1000;
+const DEVICE_COOKIE_MAX_AGE = PERSISTENT_SESSION_COOKIE_MAX_AGE;
 
 function createDeviceCredential() {
   const credential = crypto.randomBytes(32).toString("base64url");

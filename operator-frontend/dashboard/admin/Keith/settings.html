@@ -1,17 +1,17 @@
 <!doctype html>
 <html lang="en" data-operator-roles="admin,founder">
 <head>
-  
-  
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#06140f">
+  <meta name="theme-color" content="#061225">
+  <meta name="description" content="Manage supported PrimeTask Workspace platform settings">
   <title>Platform Settings | PrimeTask Workspace</title>
   <link rel="stylesheet" href="/dashboard/admin/admin-forest.css">
   <link rel="stylesheet" href="/dashboard/admin/network-admin.css">
   <link rel="stylesheet" href="/dashboard/admin/Keith/assets/admin-page.css">
   <link rel="stylesheet" href="/dashboard/admin/Keith/assets/admin-navigation.css">
-<link rel="icon" type="image/svg+xml" href="/assets/primetask-logo.svg">
+  <link rel="stylesheet" href="/dashboard/admin/Keith/assets/settings-page.css">
+  <link rel="icon" type="image/svg+xml" href="/assets/primetask-logo.svg">
 
   <script src="/assets/js/operator-guard.js" defer></script>
 </head>
@@ -33,7 +33,8 @@
         <a href="/dashboard/admin/Keith/deposits">Deposits</a>
         <a href="/dashboard/admin/Keith/withdrawals">Withdrawals</a>
         <a href="/dashboard/admin/Keith/audit-logs">Audit logs</a>
-        <a href="/dashboard/admin/Keith/settings">Settings</a>
+        <a href="/dashboard/admin/Keith/settings" aria-current="page">Settings</a>
+        <a href="/dashboard/admin/Keith/security">Security Center</a>
       </nav>
     </aside>
     <main class="na-main">
@@ -41,16 +42,16 @@
         <div>
           <div class="na-eyebrow">Founder / Administrator</div>
           <h1 class="na-heading">Platform Settings</h1>
-          <p class="na-subtitle">Review supported configuration and security controls.</p>
+          <p class="na-subtitle">Manage platform availability and the exchange rate used for new withdrawals.</p>
         </div>
         <span class="na-pill">USD reporting standard</span>
       </header>
       <section class="na-photo">
         <h2>Platform configuration</h2>
-        <p>Secure network oversight, transparent records, and real figures from the platform. No decorative accounting fiction.</p>
+        <p>Control registration availability, maintenance mode and the rate applied to new M-Pesa withdrawal requests. Updates are enforced by the backend and recorded for audit.</p>
       </section>
-      <div id="na-status" class="na-status" role="status" aria-live="polite">Preparing admin view…</div>
-      <div id="na-sections"></div>
+      <div id="na-status" class="na-status settings-status" role="status" aria-live="polite">Preparing admin view…</div>
+      <div id="na-sections" class="ptw-settings-page"></div>
       <footer class="na-footer">PrimeTask Workspace · Restricted administrative area · Financial values must be sourced from verified records.</footer>
     </main>
   </div>

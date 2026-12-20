@@ -11,7 +11,7 @@
     "http://127.0.0.1:5001/api"
   ).replace(/\/+$/, "");
 
-  document.body.classList.add("ptw-admin-page");
+  sections.classList.add("ptw-admin-page");
   sections.replaceChildren();
   status.textContent = "Loading saved platform settings…";
 

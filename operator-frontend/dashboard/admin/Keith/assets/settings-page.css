@@ -1,0 +1,181 @@
+/* Settings page styling aligned with the dark Admin Security Center. */
+body.network-admin[data-admin-page="settings"] {
+  color-scheme: dark;
+  --na-panel: rgba(5, 20, 15, .88);
+  --na-border: rgba(139, 220, 164, .2);
+  --na-text: #f0f7f1;
+  --na-muted: #a4b9aa;
+  --na-green: #75d6a0;
+}
+
+body.network-admin[data-admin-page="settings"] .na-photo {
+  margin-bottom: 16px;
+}
+
+body.network-admin[data-admin-page="settings"] .ptw-settings-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(240px, .8fr);
+  align-items: start;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+body.network-admin[data-admin-page="settings"] .ptw-admin-card {
+  min-width: 0;
+  padding: 22px;
+  color: var(--na-text);
+  background: var(--na-panel);
+  border: 1px solid var(--na-border);
+  border-radius: var(--na-radius, 20px);
+  box-shadow: 0 12px 38px rgba(0, 0, 0, .16);
+  backdrop-filter: blur(18px);
+}
+
+body.network-admin[data-admin-page="settings"] .ptw-admin-card h2,
+body.network-admin[data-admin-page="settings"] .ptw-admin-card h3 {
+  color: var(--na-text);
+  letter-spacing: -.02em;
+}
+
+body.network-admin[data-admin-page="settings"] .ptw-admin-card > p:first-of-type,
+body.network-admin[data-admin-page="settings"] .ptw-admin-muted {
+  color: var(--na-muted);
+}
+
+body.network-admin[data-admin-page="settings"] .ptw-admin-toggle {
+  align-items: center;
+  gap: 14px;
+  padding: 17px 0;
+  border-color: rgba(139, 220, 164, .14);
+}
+
+body.network-admin[data-admin-page="settings"] .ptw-admin-toggle input {
+  width: 20px;
+  height: 20px;
+  accent-color: #75d6a0;
+}
+
+body.network-admin[data-admin-page="settings"] .ptw-admin-toggle strong {
+  color: var(--na-text);
+  font-size: 14px;
+}
+
+body.network-admin[data-admin-page="settings"] .ptw-admin-toggle .ptw-admin-muted {
+  display: block;
+  font-size: 12px;
+}
+
+body.network-admin[data-admin-page="settings"] .ptw-admin-field {
+  margin-top: 20px;
+  color: var(--na-text);
+  font-weight: 650;
+}
+
+body.network-admin[data-admin-page="settings"] .ptw-admin-field input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  color: var(--na-text);
+  background: rgba(2, 15, 10, .92);
+  border: 1px solid var(--na-border);
+  border-radius: 10px;
+  font: inherit;
+}
+
+body.network-admin[data-admin-page="settings"] .ptw-admin-field input:focus-visible,
+body.network-admin[data-admin-page="settings"] .ptw-admin-button:focus-visible {
+  outline: 2px solid #75d6a0;
+  outline-offset: 2px;
+}
+
+body.network-admin[data-admin-page="settings"] .ptw-admin-field .ptw-admin-muted {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+body.network-admin[data-admin-page="settings"] .ptw-admin-actions {
+  margin-top: 20px;
+}
+
+body.network-admin[data-admin-page="settings"] .ptw-admin-button {
+  color: var(--na-text);
+  background: rgba(8, 35, 23, .7);
+  border-color: var(--na-border);
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+body.network-admin[data-admin-page="settings"] .ptw-admin-button:hover:not(:disabled) {
+  background: rgba(71, 150, 98, .3);
+}
+
+body.network-admin[data-admin-page="settings"] .ptw-admin-button-primary {
+  color: #062012;
+  background: #75d6a0;
+  border-color: #75d6a0;
+}
+
+body.network-admin[data-admin-page="settings"] .ptw-admin-button-primary:hover:not(:disabled) {
+  background: #94e5b5;
+}
+
+body.network-admin[data-admin-page="settings"] .ptw-admin-button:disabled {
+  opacity: .48;
+}
+
+body.network-admin[data-admin-page="settings"] .ptw-admin-card > .ptw-admin-muted:last-child {
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid rgba(139, 220, 164, .14);
+  font-size: 12px;
+}
+
+body.network-admin[data-admin-page="settings"] .ptw-admin-card:last-child {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(139, 220, 164, .16);
+  background: linear-gradient(145deg, rgba(9, 36, 24, .93), rgba(5, 20, 15, .88));
+}
+
+body.network-admin[data-admin-page="settings"] .ptw-admin-card:last-child::before {
+  content: "SECURE";
+  display: inline-flex;
+  margin-bottom: 15px;
+  padding: 5px 9px;
+  color: var(--na-green);
+  border: 1px solid var(--na-border);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .12em;
+}
+
+body.network-admin[data-admin-page="settings"] .settings-status[data-kind="success"] {
+  color: #baf1ca;
+  border-color: rgba(117, 214, 160, .38);
+}
+
+body.network-admin[data-admin-page="settings"] .settings-status[data-kind="error"] {
+  color: #ffc2c2;
+  border-color: rgba(255, 120, 120, .5);
+}
+
+@media (max-width: 760px) {
+  body.network-admin[data-admin-page="settings"] .ptw-settings-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  body.network-admin[data-admin-page="settings"] .ptw-admin-card {
+    padding: 16px;
+  }
+
+  body.network-admin[data-admin-page="settings"] .ptw-admin-actions {
+    align-items: stretch;
+  }
+
+  body.network-admin[data-admin-page="settings"] .ptw-admin-button {
+    flex: 1 1 100%;
+  }
+}

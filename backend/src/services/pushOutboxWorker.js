@@ -25,18 +25,23 @@ function createPushOutboxWorker({
 } = {}) {
   let timer = null;
   let running = false;
+  const immediateDispatches = new Map();
 
   function retryDelay(attempts) {
     const exponent = Math.min(Math.max(attempts - 1, 0), 10);
     return Math.min(30 * 1000 * (2 ** exponent), MAX_BACKOFF_MS);
   }
 
-  async function claimNextOutboxItem() {
+  async function claimNextOutboxItem(notificationId) {
     const now = new Date(clock());
     const staleLock = new Date(clock() - LOCK_TIMEOUT_MS);
+    const notificationFilter = notificationId
+      ? { notificationId }
+      : {};
 
     return PushOutbox.findOneAndUpdate(
       {
+        ...notificationFilter,
         $or: [
           {
             status: "pending",
@@ -92,16 +97,23 @@ function createPushOutboxWorker({
     }
 
     const subscriptions = await PushSubscription.find({
-      userId: item.recipientId
+      userId: item.recipientId,
+      ...(Array.isArray(item.pendingSubscriptionIds)
+        ? { _id: { $in: item.pendingSubscriptionIds } }
+        : {})
     }).lean();
 
     if (!subscriptions.length) {
+      const hasRetryTargets = Array.isArray(item.pendingSubscriptionIds);
       await updateOutbox(item, {
-        status: "no_subscriptions",
+        status: hasRetryTargets ? "sent" : "no_subscriptions",
         lockedAt: null,
-        lastError: null
+        deliveredAt: hasRetryTargets ? new Date(clock()) : null,
+        lastError: null,
+        pendingSubscriptionIds: []
       });
-      summary.noSubscriptions += 1;
+      if (hasRetryTargets) summary.sent += 1;
+      else summary.noSubscriptions += 1;
       return;
     }
 
@@ -117,6 +129,7 @@ function createPushOutboxWorker({
     let expired = 0;
     let temporaryFailures = 0;
     const errors = [];
+    const failedSubscriptionIds = [];
 
     for (const subscription of subscriptions) {
       try {
@@ -134,6 +147,7 @@ function createPushOutboxWorker({
           expired += 1;
         } else {
           temporaryFailures += 1;
+          failedSubscriptionIds.push(subscription._id);
           errors.push(String(error.message || "Push delivery failed"));
         }
       }
@@ -142,20 +156,6 @@ function createPushOutboxWorker({
     summary.delivered += delivered;
     summary.expiredSubscriptions += expired;
 
-    if (delivered > 0) {
-      await updateOutbox(item, {
-        status: "sent",
-        lockedAt: null,
-        deliveredAt: new Date(clock()),
-        lastError: temporaryFailures
-          ? errors.join("; ").slice(0, 500)
-          : null
-      });
-
-      summary.sent += 1;
-      return;
-    }
-
     if (temporaryFailures > 0) {
       const delay = retryDelay(item.attempts || 1);
 
@@ -163,24 +163,39 @@ function createPushOutboxWorker({
         status: "pending",
         lockedAt: null,
         nextAttemptAt: new Date(clock() + delay),
-        lastError: errors.join("; ").slice(0, 500)
+        lastError: errors.join("; ").slice(0, 500),
+        pendingSubscriptionIds: failedSubscriptionIds
       });
 
       summary.retried += 1;
       return;
     }
 
+    if (delivered > 0) {
+      await updateOutbox(item, {
+        status: "sent",
+        lockedAt: null,
+        deliveredAt: new Date(clock()),
+        lastError: null,
+        pendingSubscriptionIds: []
+      });
+
+      summary.sent += 1;
+      return;
+    }
+
     await updateOutbox(item, {
       status: "no_subscriptions",
       lockedAt: null,
-      lastError: null
+      lastError: null,
+      pendingSubscriptionIds: []
     });
 
     summary.noSubscriptions += 1;
   }
 
-  async function processPushOutbox() {
-    if (running) {
+  async function processPushOutbox(notificationId = null) {
+    if (running && !notificationId) {
       return {
         skipped: true,
         examined: 0,
@@ -200,6 +215,10 @@ function createPushOutboxWorker({
       };
     }
 
+    if (notificationId) {
+      return processSinglePushOutbox(notificationId);
+    }
+
     running = true;
 
     const summary = {
@@ -214,8 +233,9 @@ function createPushOutboxWorker({
     };
 
     try {
-      for (let index = 0; index < BATCH_SIZE; index += 1) {
-        const item = await claimNextOutboxItem();
+      const batchSize = BATCH_SIZE;
+      for (let index = 0; index < batchSize; index += 1) {
+        const item = await claimNextOutboxItem(notificationId);
 
         if (!item) break;
 
@@ -254,10 +274,57 @@ function createPushOutboxWorker({
       summary.errors += 1;
       logger.error("Push outbox worker failed:", error.message);
     } finally {
-      running = false;
+      if (!notificationId) running = false;
     }
 
     return summary;
+  }
+
+  async function processSinglePushOutbox(notificationId) {
+    if (!isConfigured()) {
+      return { disabled: true, reason: "VAPID configuration is incomplete." };
+    }
+
+    const item = await claimNextOutboxItem(notificationId);
+    if (!item) return { examined: 0, sent: 0, retried: 0, noSubscriptions: 0 };
+
+    const summary = {
+      examined: 1,
+      sent: 0,
+      retried: 0,
+      noSubscriptions: 0,
+      expiredSubscriptions: 0,
+      delivered: 0,
+      skipped: 0,
+      errors: 0
+    };
+
+    try {
+      await processOutboxItem(item, summary);
+    } catch (error) {
+      summary.errors = 1;
+      const delay = retryDelay(item.attempts || 1);
+      await updateOutbox(item, {
+        status: "pending",
+        lockedAt: null,
+        nextAttemptAt: new Date(clock() + delay),
+        lastError: String(error.message || "Unexpected push worker error").slice(0, 500)
+      });
+      logger.warn("Immediate push notification processing failed:", error.message);
+    }
+
+    return summary;
+  }
+
+  async function dispatchPushNotificationImmediately(notificationId) {
+    if (!notificationId) return { skipped: true, reason: "Notification ID is required." };
+    const key = String(notificationId);
+    if (immediateDispatches.has(key)) return immediateDispatches.get(key);
+
+    const delivery = processPushOutbox(notificationId)
+      .finally(() => immediateDispatches.delete(key));
+    immediateDispatches.set(key, delivery);
+    return delivery;
   }
 
   function startPushOutboxWorker() {
@@ -285,6 +352,7 @@ function createPushOutboxWorker({
 
   return {
     processPushOutbox,
+    dispatchPushNotificationImmediately,
     startPushOutboxWorker,
     stopPushOutboxWorker
   };

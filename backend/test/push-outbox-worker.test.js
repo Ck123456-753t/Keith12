@@ -36,10 +36,12 @@ function createHarness({
   const updates = [];
   const deletions = [];
   const sent = [];
+  const claims = [];
   let claimed = false;
 
   const PushOutbox = {
-    async findOneAndUpdate() {
+    async findOneAndUpdate(filter) {
+      claims.push(filter);
       if (claimed) return null;
       claimed = true;
       return item;
@@ -83,12 +85,11 @@ function createHarness({
     clock: () => 1_800_000_000_000
   });
 
-  return { worker, updates, deletions, sent };
+  return { worker, updates, deletions, sent, claims };
 }
 
 test("sends a notification and marks its outbox item sent", async () => {
   const h = createHarness();
-
   const result = await h.worker.processPushOutbox();
 
   assert.equal(result.sent, 1);
@@ -119,6 +120,7 @@ test("retries temporary delivery failures", async () => {
   assert.equal(h.updates.at(-1).status, "pending");
   assert.ok(h.updates.at(-1).nextAttemptAt instanceof Date);
   assert.match(h.updates.at(-1).lastError, /Temporary push service failure/);
+  assert.deepEqual(h.updates.at(-1).pendingSubscriptionIds, ["subscription-1"]);
 });
 
 test("deletes expired subscriptions returned by the push service", async () => {
@@ -153,4 +155,15 @@ test("processes an item and stops when the queue is empty", async () => {
 
   assert.equal(result.examined, 1);
   assert.equal(result.sent, 1);
+});
+
+test("immediate dispatch claims only the requested outbox item", async () => {
+  const h = createHarness();
+
+  const result = await h.worker.dispatchPushNotificationImmediately("notification-1");
+
+  assert.equal(result.sent, 1);
+  assert.equal(h.claims.length, 1);
+  assert.equal(h.claims[0].notificationId, "notification-1");
+  assert.equal(h.sent.length, 1);
 });
