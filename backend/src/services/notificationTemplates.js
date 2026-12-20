@@ -42,8 +42,8 @@ const templates = {
     category: "work", url: "/dashboard/services/transcription/my-jobs.html", priority: "high"
   },
   transcription_approved: {
-    title: "Transcription Approved",
-    body: "Your transcription job #{job_id} has been approved. {currency} {amount} has been credited to your wallet. New balance: {currency} {wallet_balance}.",
+    title: "Transcription Job Approved 🎉",
+    body: "Your transcription job has been successfully reviewed and approved. {currency} {amount} has been credited to your wallet. Your current wallet balance is {currency} {wallet_balance}. Have a great {time_of_day}!",
     category: "work", url: "/dashboard/services/transcription/wallet.html", priority: "normal"
   },
   transcription_rejected: {
@@ -57,8 +57,8 @@ const templates = {
     category: "work", url: "/dashboard/services/note-taking/dashboard.html", priority: "normal"
   },
   notes_approved: {
-    title: "Notes Approved",
-    body: "Your note-taking assignment #{job_id} has been approved. {currency} {amount} has been credited. New balance: {currency} {wallet_balance}.",
+    title: "Note-Taking Job Approved 🎉",
+    body: "Your note-taking job has been successfully reviewed and approved. {currency} {amount} has been credited to your wallet. Your current wallet balance is {currency} {wallet_balance}. Have a great {time_of_day}!",
     category: "work", url: "/dashboard/services/note-taking/dashboard.html", priority: "normal"
   },
   notes_rejected: {
@@ -77,8 +77,8 @@ const templates = {
     category: "work", url: "/dashboard/services/academic-writing/", priority: "normal"
   },
   academic_approved: {
-    title: "Work Approved",
-    body: "Your submission has been approved. Your earnings of {currency} {amount} have been credited. New wallet balance: {currency} {wallet_balance}.",
+    title: "Academic Writing Job Approved 🎉",
+    body: "Your academic writing job has been successfully reviewed and approved. {currency} {amount} has been credited to your wallet. Your current wallet balance is {currency} {wallet_balance}. Have a great {time_of_day}!",
     category: "work", url: "/dashboard/wallet.html", priority: "normal"
   },
   academic_rejected: {
@@ -150,7 +150,9 @@ function escapeTemplateValue(value) {
 function renderNotificationTemplate(key, values = {}, locale = "en") {
   const template = templates[key];
   if (!template) throw new Error(`Unknown notification template: ${key}`);
-  const normalized = { currency: "KSh", ...values };
+  const hour = new Date().getHours();
+  const timeOfDay = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
+  const normalized = { currency: "KSh", time_of_day: timeOfDay, ...values };
   const interpolate = text => text.replace(/\{([a-z_]+)\}/gi, (_match, name) =>
     escapeTemplateValue(normalized[name]) || "—"
   );

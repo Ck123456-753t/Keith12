@@ -76,6 +76,8 @@
     "/assets/icon-512.png",
     "/assets/js/config.js",
     "/assets/js/offline-status.js",
+    "/assets/js/pwa-install-prompt.js",
+    "/dashboard/assets/notification-popup.css",
     "/assets/js/testimonials-landing.js",
     "/assets/primetask-logo.png",
     "/assets/primetask-logo.svg",

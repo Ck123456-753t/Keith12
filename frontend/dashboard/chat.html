@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#071426">
   <meta name="description" content="PRIMECHAT, messaging for PrimeTask Workspace members.">
   <title>PRIMECHAT</title>
+<link rel="stylesheet" href="/dashboard/assets/notification-popup.css">
 <script src="../assets/js/config.js"></script>
   <style>
     :root {
@@ -380,7 +381,20 @@ body[data-chat-theme="light"] {
 
         <div class="status"><span class="status-dot" id="statusDot"></span><span id="connectionStatus">Connecting</span></div>
         <div class="avatar" id="userAvatar">P</div>
-        <button class="btn" id="notificationsBtn" type="button" aria-label="Refresh notifications">♧ <span id="notificationCount">0</span></button>
+        <div class="notification-menu-wrap">
+          <button class="btn" id="notificationsBtn" type="button" aria-label="Open notifications" aria-controls="notificationPopup" aria-expanded="false">♧ <span id="notificationCount">0</span></button>
+          <section class="notification-popup" id="notificationPopup" aria-label="Recent notifications" hidden>
+            <header class="notification-popup-head">
+              <div class="notification-popup-brand">
+                <img class="notification-popup-logo" src="/assets/primetask-logo.svg" alt="PrimeTask Workspace" width="34" height="34">
+                <span>Notifications</span>
+              </div>
+              <a class="notification-popup-all" href="/dashboard/notifications">View all</a>
+            </header>
+            <div class="notification-popup-list" id="notificationPopupList" aria-live="polite"></div>
+            <p class="notification-popup-status" id="notificationPopupStatus" role="status" aria-live="polite"></p>
+          </section>
+        </div>
       </div>
     </header>
 
@@ -494,7 +508,9 @@ body[data-chat-theme="light"] {
     messagesRequestId: 0,
     sending: false,
     polling: null,
-    toastTimer: null
+    toastTimer: null,
+    notifications: [],
+    notificationPopupOpen: false
   };
 
   const apiRoot = () => typeof window.PTW_API_BASE === "string" ? window.PTW_API_BASE.replace(/\/+$/, "") : null;
@@ -763,8 +779,133 @@ body[data-chat-theme="light"] {
     const data = await api("/notifications?limit=50");
     const notifications = Array.isArray(data.notifications) ? data.notifications : [];
     const unread = Number(data.unreadCount ?? notifications.filter(item => !item.readAt).length);
+    state.notifications = notifications;
     $("notificationCount").textContent = String(Math.max(0, unread));
+    if (state.notificationPopupOpen) renderNotificationPopup();
     return notifications;
+  }
+
+  function notificationDestination(value) {
+    if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) {
+      return "/dashboard/";
+    }
+    try {
+      const destination = new URL(value, window.location.origin);
+      return destination.origin === window.location.origin
+        ? destination.pathname + destination.search + destination.hash
+        : "/dashboard/";
+    } catch (_) {
+      return "/dashboard/";
+    }
+  }
+
+  function notificationDate(value) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? "Recently"
+      : date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  }
+
+  function renderNotificationPopup() {
+    const list = $("notificationPopupList");
+    const status = $("notificationPopupStatus");
+    list.replaceChildren();
+
+    if (!state.notifications.length) {
+      const empty = document.createElement("p");
+      empty.className = "notification-popup-empty";
+      empty.textContent = "No notifications yet.";
+      list.append(empty);
+      return;
+    }
+
+    for (const item of state.notifications.slice(0, 12)) {
+      const row = document.createElement("article");
+      row.className = "notification-popup-item" + (item.readAt ? "" : " unread");
+      row.dataset.notificationId = item.id;
+
+      const link = document.createElement("a");
+      link.className = "notification-popup-item-link";
+      link.href = notificationDestination(item.url);
+
+      const title = document.createElement("strong");
+      title.className = "notification-popup-title";
+      title.textContent = item.title || "PrimeTask Workspace";
+
+      const body = document.createElement("span");
+      body.className = "notification-popup-body";
+      body.textContent = item.body || "You have a new notification.";
+      link.append(title, body);
+
+      const meta = document.createElement("div");
+      meta.className = "notification-popup-meta";
+      const time = document.createElement("time");
+      time.dateTime = item.createdAt || "";
+      time.textContent = notificationDate(item.createdAt);
+      meta.append(time);
+
+      if (!item.readAt) {
+        const markRead = document.createElement("button");
+        markRead.className = "notification-popup-read";
+        markRead.type = "button";
+        markRead.textContent = "Mark as read";
+        markRead.addEventListener("click", async () => {
+          markRead.disabled = true;
+          status.textContent = "Updating notification…";
+          try {
+            await api("/notifications/" + encodeURIComponent(item.id) + "/read", {
+              method: "PATCH"
+            });
+            item.readAt = new Date().toISOString();
+            const count = Number($("notificationCount").textContent) || 0;
+            $("notificationCount").textContent = String(Math.max(0, count - 1));
+            status.textContent = "Notification marked as read.";
+            renderNotificationPopup();
+            const updatedRow = Array.from(list.children)
+              .find(element => element.dataset.notificationId === item.id);
+            updatedRow?.querySelector(".notification-popup-item-link")?.focus();
+          } catch (error) {
+            markRead.disabled = false;
+            status.textContent = error.message || "Could not mark notification as read.";
+          }
+        });
+        meta.append(markRead);
+      } else {
+        const readLabel = document.createElement("span");
+        readLabel.textContent = "Read";
+        meta.append(readLabel);
+      }
+
+      link.addEventListener("click", async event => {
+        if (!item.readAt) {
+          event.preventDefault();
+          try {
+            await api("/notifications/" + encodeURIComponent(item.id) + "/read", {
+              method: "PATCH"
+            });
+            item.readAt = new Date().toISOString();
+            const count = Number($("notificationCount").textContent) || 0;
+            $("notificationCount").textContent = String(Math.max(0, count - 1));
+            window.location.assign(notificationDestination(item.url));
+          } catch (error) {
+            status.textContent = error.message || "Could not open notification.";
+          }
+        }
+      });
+
+      row.append(link, meta);
+      list.append(row);
+    }
+  }
+
+  function setNotificationPopup(open) {
+    state.notificationPopupOpen = open;
+    $("notificationPopup").hidden = !open;
+    $("notificationsBtn").setAttribute("aria-expanded", String(open));
+    $("notificationsBtn").setAttribute(
+      "aria-label",
+      open ? "Close notifications" : "Open notifications"
+    );
   }
 
   async function startMemberConversation(username) {
@@ -958,19 +1099,36 @@ body[data-chat-theme="light"] {
       toast("Conversation refreshed.");
     } catch (error) { toast(error.message || "Could not refresh messages."); }
   });
-  $("notificationsBtn").addEventListener("click", async () => {
+  $("notificationsBtn").addEventListener("click", async event => {
+    event.stopPropagation();
+    if (state.notificationPopupOpen) {
+      setNotificationPopup(false);
+      return;
+    }
+
+    setNotificationPopup(true);
+    $("notificationPopupList").replaceChildren();
+    const loading = document.createElement("p");
+    loading.className = "notification-popup-empty";
+    loading.textContent = "Loading notifications…";
+    $("notificationPopupList").append(loading);
+    $("notificationPopupStatus").textContent = "";
+
     try {
-      const notifications = await loadNotifications();
-      const unread = notifications.filter(item => !item.readAt);
-      if (unread.length) {
-        await api("/notifications/read-all", { method: "PATCH", body: {} });
-        $("notificationCount").textContent = "0";
-        toast("Notifications marked as read.");
-      } else {
-        toast("You have no unread notifications.");
-      }
+      await loadNotifications();
     } catch (error) {
-      toast(error.message || "Could not load notifications.");
+      $("notificationPopupList").replaceChildren();
+      $("notificationPopupStatus").textContent = error.message || "Could not load notifications.";
+    }
+  });
+
+  document.addEventListener("click", event => {
+    if (!event.target.closest(".notification-menu-wrap")) setNotificationPopup(false);
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && state.notificationPopupOpen) {
+      setNotificationPopup(false);
+      $("notificationsBtn").focus();
     }
   });
 

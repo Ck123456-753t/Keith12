@@ -7,6 +7,7 @@ const {
   createNotification,
   publishTemplate
 } = require("../src/services/notificationService");
+const { templates } = require("../src/services/notificationTemplates");
 
 test("repairs a missing outbox row when an idempotent notification retry finds the saved notification", async () => {
   const savedNotification = {
@@ -96,11 +97,11 @@ test("writes notification and push outbox with the same transaction session", as
   assert.ok(calls.every(call => call.options.session === session));
 });
 
-test("renders work approval amounts using the supplied actual currency and balance", async () => {
-  let persisted;
+test("renders all work approval notifications with supplied currency, balance, and time greeting", async () => {
+  const persisted = [];
   const Notification = {
     async create(input) {
-      persisted = input;
+      persisted.push(input);
       return { _id: "notification-3", ...input };
     }
   };
@@ -108,22 +109,64 @@ test("renders work approval amounts using the supplied actual currency and balan
     async create() {}
   };
 
-  await publishTemplate({
-    template: "notes_approved",
-    values: {
-      job_id: "task-3",
-      amount: "3.00",
-      wallet_balance: "23.00",
-      currency: "USD"
+  const cases = [
+    {
+      template: "transcription_approved",
+      type: "transcription_update",
+      title: "Transcription Job Approved 🎉",
+      jobDescription: "Your transcription job has been successfully reviewed and approved."
     },
-    recipientId: "user-3",
-    type: "notes_update",
-    session: null,
-    notificationModel: Notification,
-    pushOutboxModel: PushOutbox
-  });
+    {
+      template: "academic_approved",
+      type: "academic_update",
+      title: "Academic Writing Job Approved 🎉",
+      jobDescription: "Your academic writing job has been successfully reviewed and approved."
+    },
+    {
+      template: "notes_approved",
+      type: "notes_update",
+      title: "Note-Taking Job Approved 🎉",
+      jobDescription: "Your note-taking job has been successfully reviewed and approved."
+    }
+  ];
 
-  assert.match(persisted.body, /USD 3\.00/);
-  assert.match(persisted.body, /USD 23\.00/);
-  assert.doesNotMatch(persisted.body, /KSh/);
+  for (const [index, item] of cases.entries()) {
+    await publishTemplate({
+      template: item.template,
+      values: {
+        job_id: `task-${index + 1}`,
+        amount: "3.00",
+        wallet_balance: "23.00",
+        currency: "USD"
+      },
+      recipientId: `user-${index + 1}`,
+      type: item.type,
+      session: null,
+      notificationModel: Notification,
+      pushOutboxModel: PushOutbox
+    });
+
+    const notification = persisted[index];
+    assert.equal(notification.title, item.title);
+    assert.ok(notification.body.includes(item.jobDescription));
+    assert.ok(notification.body.includes("USD 3.00 has been credited to your wallet."));
+    assert.ok(notification.body.includes("Your current wallet balance is USD 23.00."));
+    assert.match(notification.body, /Have a great (morning|afternoon|evening)!$/);
+    assert.doesNotMatch(notification.body, /KSh/);
+  }
+});
+
+test("work approval template updates leave rejection notifications unchanged", () => {
+  assert.equal(
+    templates.transcription_rejected.body,
+    "Your transcription job #{job_id} was rejected. Reason: {reason}. You have one hour to resubmit."
+  );
+  assert.equal(
+    templates.notes_rejected.body,
+    "Your notes were rejected. Reason: {reason}. You have one hour to submit corrections."
+  );
+  assert.equal(
+    templates.academic_rejected.body,
+    "Your submission was rejected. Reason: {reason}. You have ONE HOUR to correct and resubmit. Deadline: {resubmission_deadline}."
+  );
 });

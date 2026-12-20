@@ -1,6 +1,39 @@
 "use strict";
 
 (() => {
+  function loadPwaInstallPrompt() {
+    if (!window.location.pathname.startsWith("/dashboard/")) return;
+
+    if (!document.querySelector('link[rel="manifest"]')) {
+      const manifest = document.createElement("link");
+      manifest.rel = "manifest";
+      manifest.href = "/manifest.webmanifest";
+      document.head.appendChild(manifest);
+    }
+
+    const appendPromptScript = () => {
+      if (document.querySelector('script[data-ptw-pwa-install-prompt]')) return;
+      const script = document.createElement("script");
+      script.src = "/assets/js/pwa-install-prompt.js";
+      script.defer = true;
+      script.dataset.ptwPwaInstallPrompt = "true";
+      document.head.appendChild(script);
+    };
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", appendPromptScript, { once: true });
+    } else appendPromptScript();
+  }
+
+  if (window.location.pathname.startsWith("/dashboard/")) {
+    window.addEventListener("beforeinstallprompt", event => {
+      event.preventDefault();
+      window.PTWDeferredInstallPrompt = event;
+      window.dispatchEvent(new Event("ptw:pwa-install-ready"));
+    });
+    loadPwaInstallPrompt();
+  }
+
   const hostname = window.location.hostname;
   const isLocal = ["localhost", "127.0.0.1", "::1", "::"].includes(hostname);
   const isHttps = window.location.protocol === "https:";

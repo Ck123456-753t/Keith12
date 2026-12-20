@@ -4,6 +4,13 @@
 
   const pointsPage = location.pathname.endsWith("/points");
 
+  if (location.pathname.startsWith("/dashboard/")) {
+    const pwaScript = document.createElement("script");
+    pwaScript.src = "/assets/js/pwa-install-prompt.js";
+    pwaScript.defer = true;
+    document.head.appendChild(pwaScript);
+  }
+
   function showAccessNotice(message) {
     const main = document.querySelector("main") ||
       document.querySelector(".shell") ||
