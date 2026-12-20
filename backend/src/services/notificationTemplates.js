@@ -43,7 +43,7 @@ const templates = {
   },
   transcription_approved: {
     title: "Transcription Job Approved 🎉",
-    body: "Your transcription job has been successfully reviewed and approved. {currency} {amount} has been credited to your wallet. Your current wallet balance is {currency} {wallet_balance}. Have a great {time_of_day}!",
+    body: "Your transcription \"{job_title}\" was approved. {currency} {amount} was credited to your wallet. New wallet balance: {currency} {wallet_balance}. Thank you, and have a great {time_of_day}!",
     category: "work", url: "/dashboard/services/transcription/wallet.html", priority: "normal"
   },
   transcription_rejected: {

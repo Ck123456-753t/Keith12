@@ -1318,6 +1318,9 @@ router.patch("/submissions/:id/review", async (req, res) => {
         template: "transcription_approved",
         values: {
           job_id: String(job._id),
+          job_title: job.title.length > 60
+            ? `${job.title.slice(0, 59).trimEnd()}…`
+            : job.title,
           amount: (submission.rewardCents / 100).toFixed(2),
           wallet_balance: (creditedWallet.availableBalanceCents / 100).toFixed(2),
           currency: "USD"
@@ -1335,8 +1338,7 @@ router.patch("/submissions/:id/review", async (req, res) => {
           currency: "USD",
           reference
         },
-        pushTitle: "PrimeTask Workspace",
-        pushBody: "Your transcription submission has an update. Sign in to review it.",
+        pushTitle: "Transcription approved",
         session
       });
     });

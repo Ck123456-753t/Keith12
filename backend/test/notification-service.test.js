@@ -114,7 +114,7 @@ test("renders all work approval notifications with supplied currency, balance, a
       template: "transcription_approved",
       type: "transcription_update",
       title: "Transcription Job Approved 🎉",
-      jobDescription: "Your transcription job has been successfully reviewed and approved."
+      jobDescription: 'Your transcription "Weekly podcast interview" was approved.'
     },
     {
       template: "academic_approved",
@@ -135,6 +135,7 @@ test("renders all work approval notifications with supplied currency, balance, a
       template: item.template,
       values: {
         job_id: `task-${index + 1}`,
+        job_title: "Weekly podcast interview",
         amount: "3.00",
         wallet_balance: "23.00",
         currency: "USD"
@@ -149,10 +150,19 @@ test("renders all work approval notifications with supplied currency, balance, a
     const notification = persisted[index];
     assert.equal(notification.title, item.title);
     assert.ok(notification.body.includes(item.jobDescription));
-    assert.ok(notification.body.includes("USD 3.00 has been credited to your wallet."));
-    assert.ok(notification.body.includes("Your current wallet balance is USD 23.00."));
-    assert.match(notification.body, /Have a great (morning|afternoon|evening)!$/);
+    if (item.template === "transcription_approved") {
+      assert.ok(notification.body.includes("USD 3.00 was credited to your wallet."));
+      assert.ok(notification.body.includes("New wallet balance: USD 23.00."));
+    } else {
+      assert.ok(notification.body.includes("USD 3.00 has been credited to your wallet."));
+      assert.ok(notification.body.includes("Your current wallet balance is USD 23.00."));
+    }
+    assert.match(notification.body, /(?:Thank you, and )?have a great (morning|afternoon|evening)!$/i);
     assert.doesNotMatch(notification.body, /KSh/);
+    if (item.template === "transcription_approved") {
+      assert.equal(notification.pushBody, notification.body);
+      assert.match(notification.pushBody, /Thank you, and have a great (morning|afternoon|evening)!$/);
+    }
   }
 });
 

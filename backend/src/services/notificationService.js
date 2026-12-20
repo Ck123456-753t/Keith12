@@ -48,7 +48,7 @@ async function createNotification({
   const fallbackId = eventId || dedupeKey || crypto.randomUUID();
   const safePushBody = pushBody || (category === "payments" || category === "messages"
     ? "You have a new PrimeTask notification. Sign in to view it."
-    : String(body).slice(0, 180));
+    : String(body).slice(0, 240));
   const safePushTitle = category === "payments" || category === "messages"
     ? "PrimeTask Workspace"
     : (pushTitle || title);
