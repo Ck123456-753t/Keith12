@@ -1075,6 +1075,33 @@ router.post("/announcements", csrfProtection, async (req, res) => {
   }
 });
 
+router.delete("/announcements/:announcementId", csrfProtection, async (req, res) => {
+  if (!safeId(req.params.announcementId)) {
+    return res.status(400).json({ success: false, message: "Invalid announcement ID." });
+  }
+
+  try {
+    const announcement = await PlatformAnnouncement.findByIdAndUpdate(
+      req.params.announcementId,
+      { $set: { status: "archived", updatedBy: req.user._id } },
+      { returnDocument: "after" }
+    );
+    if (!announcement) {
+      return res.status(404).json({ success: false, message: "Announcement not found." });
+    }
+
+    await audit(req, {
+      action: "announcement.archive",
+      reason: announcement.title,
+      metadata: { announcementId: String(announcement._id), status: "archived" }
+    });
+    return res.json({ success: true, announcement });
+  } catch (error) {
+    console.error("Founder announcement archive failed:", error.message);
+    return res.status(503).json({ success: false, message: "Announcement could not be deleted." });
+  }
+});
+
 router.get("/audit", async (req, res) => {
   try {
     const { page, limit, skip } = pageParams(req.query);

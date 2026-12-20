@@ -25,6 +25,7 @@ const deviceAccess = require("../src/services/deviceAccessService");
 const securityEventChain = require("../src/services/securityEventChainService");
 const mongoose = require("mongoose");
 const Membership = require("../src/models/Membership");
+const PlatformAnnouncement = require("../src/models/PlatformAnnouncement");
 const founderRoutes = require("../src/routes/founder");
 
 const founderId = "507f1f77bcf86cd799439011";
@@ -41,6 +42,7 @@ const originals = {
   auditFind: FounderAudit.find,
   auditCountDocuments: FounderAudit.countDocuments,
   securityEventFind: SecurityEvent.find,
+  announcementFindByIdAndUpdate: PlatformAnnouncement.findByIdAndUpdate,
   transferFind: DeviceTransferRequest.find,
   transferFindById: DeviceTransferRequest.findById,
   registrationFindById: DeviceRegistration.findById,
@@ -86,6 +88,9 @@ let capturedSecurityEvents;
 let capturedNotifications;
 let auditRecordsForRead;
 let securityEventsForRead;
+let announcementRecord;
+let announcementUpdateFilter;
+let announcementUpdate;
 
 function tokenFor({ issuer = "primetask-founder-hq", audience = "primetask-founder-hq" } = {}) {
   return jwt.sign({ sub: founderId, sv: 0, jti: "founder-session-test-id" }, process.env.JWT_SECRET, {
@@ -138,6 +143,20 @@ beforeEach(() => {
   capturedNotifications = [];
   auditRecordsForRead = [];
   securityEventsForRead = [];
+  announcementRecord = {
+    _id: "507f1f77bcf86cd799439020",
+    title: "Service maintenance",
+    status: "published"
+  };
+  announcementUpdateFilter = null;
+  announcementUpdate = null;
+  PlatformAnnouncement.findByIdAndUpdate = async (id, update) => {
+    announcementUpdateFilter = String(id);
+    announcementUpdate = update;
+    if (String(id) !== String(announcementRecord._id)) return null;
+    Object.assign(announcementRecord, update.$set);
+    return announcementRecord;
+  };
   capturedReferrals = [];
   walletUpdateCount = 0;
   sessionActive = true;
@@ -264,6 +283,7 @@ afterEach(() => {
   FounderAudit.find = originals.auditFind;
   FounderAudit.countDocuments = originals.auditCountDocuments;
   SecurityEvent.find = originals.securityEventFind;
+  PlatformAnnouncement.findByIdAndUpdate = originals.announcementFindByIdAndUpdate;
   DeviceTransferRequest.find = originals.transferFind;
   DeviceTransferRequest.findById = originals.transferFindById;
   DeviceRegistration.findById = originals.registrationFindById;
@@ -315,6 +335,41 @@ test("active Founder can access a separate Founder session", async () => {
   assert.equal(body.founder.title, "Founder");
   assert.equal(body.founder.username, "founder");
   assert.equal(body.founder.profilePictureUrl, founderProfile.profilePictureUrl);
+});
+
+test("Founder can archive an announcement and the action is audited", async () => {
+  const { response, body } = await request(`/announcements/${announcementRecord._id}`, {
+    method: "DELETE"
+  });
+  assert.equal(response.status, 200);
+  assert.equal(body.success, true);
+  assert.equal(body.announcement.status, "archived");
+  assert.equal(announcementUpdateFilter, announcementRecord._id);
+  assert.equal(String(announcementUpdate.$set.updatedBy), founderId);
+  assert.equal(capturedAudits.length, 1);
+  assert.equal(capturedAudits[0].action, "announcement.archive");
+  assert.equal(capturedAudits[0].reason, "Service maintenance");
+});
+
+test("announcement delete requires Founder CSRF and validates the announcement ID", async () => {
+  const noCsrf = await request(`/announcements/${announcementRecord._id}`, {
+    method: "DELETE", csrf: false
+  });
+  assert.equal(noCsrf.response.status, 403);
+
+  const invalidId = await request("/announcements/not-an-id", { method: "DELETE" });
+  assert.equal(invalidId.response.status, 400);
+  assert.equal(announcementUpdateFilter, null);
+  assert.equal(capturedAudits.length, 0);
+});
+
+test("announcement delete returns not found when the announcement does not exist", async () => {
+  const { response, body } = await request("/announcements/507f1f77bcf86cd799439021", {
+    method: "DELETE"
+  });
+  assert.equal(response.status, 404);
+  assert.equal(body.success, false);
+  assert.equal(capturedAudits.length, 0);
 });
 
 test("Founder profile returns identity and updates only editable profile fields", async () => {

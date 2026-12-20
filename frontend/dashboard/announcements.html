@@ -100,6 +100,39 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 15px;
+
+.announcement-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.announcement-status {
+  color: #cbd5e1;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.delete-announcement {
+  padding: 9px 12px;
+  color: #fecaca;
+  border: 1px solid rgba(248, 113, 113, .35);
+  border-radius: 10px;
+  background: rgba(127, 29, 29, .22);
+  font-size: 10px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.delete-announcement:hover:not(:disabled) {
+  background: rgba(153, 27, 27, .4);
+}
+
+.delete-announcement:disabled {
+  opacity: .6;
+  cursor: wait;
+}
   margin-bottom: 28px;
 }
 
@@ -764,6 +797,7 @@ a {
 
   let announcements = [];
   let activeFilter = "all";
+  let founderCsrfToken = "";
 
   function apiRoot() {
     if (typeof window.PTW_AUTH_API_ME !== "string") {
@@ -773,16 +807,18 @@ a {
     return window.PTW_AUTH_API_ME.replace(/\/auth\/me\/?$/, "");
   }
 
-  async function request(path) {
+  async function request(path, options = {}) {
+    const method = options.method || "GET";
+    const headers = { Accept: "application/json", ...(options.headers || {}) };
+    if (options.body !== undefined) headers["Content-Type"] = "application/json";
     const response = await fetch(apiRoot() + path, {
-      method: "GET",
+      method,
       credentials: "include",
-      headers: {
-        Accept: "application/json"
-      }
+      headers,
+      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {})
     });
 
-    if (response.status === 401) {
+    if (response.status === 401 && !path.startsWith("/founder/")) {
       location.replace("/auth/login");
       throw new Error("Your session has expired. Please sign in again.");
     }
@@ -909,11 +945,43 @@ a {
     read.type = "button";
     read.addEventListener("click", () => openAnnouncement(item));
 
-    footer.append(read);
+    const actions = createElement("div", "announcement-actions");
+    if (founderCsrfToken) {
+      if (item.status === "archived") {
+        actions.append(createElement("span", "announcement-status", "Archived"));
+      } else {
+        const remove = createElement("button", "delete-announcement", "Delete announcement");
+        remove.type = "button";
+        remove.setAttribute("aria-label", "Delete announcement: " + (item.title || "Announcement"));
+        remove.addEventListener("click", () => archiveAnnouncement(item, remove));
+        actions.append(createElement("span", "announcement-status", item.status || "Published"), remove);
+      }
+    }
+    actions.append(read);
+    footer.append(actions);
     inner.append(meta, title, message, footer);
     card.append(inner);
 
     return card;
+  }
+
+  async function archiveAnnouncement(item, button) {
+    if (!window.confirm("Delete this announcement? It will be archived and removed from the public feed.")) return;
+
+    button.disabled = true;
+    button.textContent = "Deleting…";
+    try {
+      await request("/founder/announcements/" + encodeURIComponent(item.id), {
+        method: "DELETE",
+        headers: { "x-founder-csrf": founderCsrfToken }
+      });
+      announcements = announcements.filter(announcement => announcement.id !== item.id);
+      render();
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = "Delete announcement";
+      window.alert(error.message || "Announcement could not be deleted.");
+    }
   }
 
   function render() {
@@ -970,10 +1038,29 @@ a {
     );
 
     try {
-      const data = await request("/announcements");
+      let data;
+      try {
+        const sessionResponse = await fetch(apiRoot() + "/founder/auth/session", {
+          credentials: "include",
+          headers: { Accept: "application/json" }
+        });
+        if (sessionResponse.ok) {
+          const founderSession = await sessionResponse.json();
+          founderCsrfToken = typeof founderSession.csrfToken === "string"
+            ? founderSession.csrfToken
+            : "";
+        }
+      } catch (_error) {
+        founderCsrfToken = "";
+      }
 
-      announcements = Array.isArray(data.announcements)
-        ? data.announcements
+      data = founderCsrfToken
+        ? await request("/founder/announcements")
+        : await request("/announcements");
+
+      const rows = founderCsrfToken ? data.data : data.announcements;
+      announcements = Array.isArray(rows)
+        ? rows.map(item => ({ ...item, id: item.id || String(item._id || "") }))
         : [];
 
       announcements.sort((a, b) => {
