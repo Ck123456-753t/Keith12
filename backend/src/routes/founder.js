@@ -140,6 +140,52 @@ async function audit(req, data, session) {
   return entry;
 }
 
+function accountDisplayName(account) {
+  if (account?.username) return `@${account.username}`;
+  const fullName = [account?.firstName, account?.lastName].filter(Boolean).join(" ");
+  return fullName || "member account";
+}
+
+function publicUser(account) {
+  if (!account) return null;
+  return {
+    username: account.username || null,
+    firstName: account.firstName || "",
+    lastName: account.lastName || ""
+  };
+}
+
+function deviceDisplayName(device, fallback) {
+  if (!device) return fallback;
+  const parts = [device.deviceLabel, device.manufacturer, device.deviceModel, device.platform, device.browser]
+    .map(value => typeof value === "string" ? value.trim() : "")
+    .filter(Boolean);
+  return parts.length ? parts.join(" ").slice(0, 140) : fallback;
+}
+
+function hasObjectId(value) {
+  return /\b[a-f\d]{24}\b/i.test(String(value || ""));
+}
+
+function transferAuditDescription(row) {
+  const decision = row.action.endsWith("approve") ? "approved" : "rejected";
+  const details = row.metadata || {};
+  const member = details.accountLabel || accountDisplayName(row.targetUserId);
+  const previousDevice = details.oldDeviceLabel || "previous device";
+  const proposedDevice = details.proposedDeviceLabel || "proposed device";
+  return `Founder ${decision} a device transfer for ${member} from ${previousDevice} to ${proposedDevice}.`;
+}
+
+function activityDescription(event) {
+  const description = event.message || event.eventType;
+  if (!["device_transfer_completed", "device_transfer_rejected"].includes(event.eventType) || !hasObjectId(description)) {
+    return description;
+  }
+  const decision = event.eventType === "device_transfer_completed" ? "approved" : "rejected";
+  const actor = event.actorUserId ? accountDisplayName(event.actorUserId) : "A reviewer";
+  return `${actor} ${decision} a device transfer for ${accountDisplayName(event.userId)} using ${deviceDisplayName(event.deviceId, "proposed device")}.`;
+}
+
 async function sendFounderSession(req, res, user) {
   const tokenId = crypto.randomUUID();
   const expiresAt = new Date(Date.now() + SESSION_SECONDS * 1000);
@@ -264,6 +310,18 @@ router.post("/device-transfers/:requestId/:decision", csrfProtection, async (req
       }
 
       const now = new Date();
+      const account = await User.findById(transfer.userId)
+        .select("_id firstName lastName username status")
+        .session(session);
+      const oldDevice = await Device.findById(transfer.oldDeviceId)
+        .select("deviceLabel manufacturer deviceModel platform browser status")
+        .session(session);
+      const proposedDevice = await Device.findById(transfer.proposedDeviceId)
+        .select("deviceLabel manufacturer deviceModel platform browser status")
+        .session(session);
+      const memberLabel = accountDisplayName(account);
+      const oldDeviceLabel = deviceDisplayName(oldDevice, "previous device");
+      const proposedDeviceLabel = deviceDisplayName(proposedDevice, "proposed device");
       const before = {
         status: transfer.status,
         userId: String(transfer.userId),
@@ -272,14 +330,12 @@ router.post("/device-transfers/:requestId/:decision", csrfProtection, async (req
       };
 
       if (decision === "approve") {
-        const account = await User.findById(transfer.userId).select("_id status").session(session);
         if (!account || account.status !== "active") {
           const error = new Error("The account is missing or inactive.");
           error.statusCode = 409;
           throw error;
         }
         const oldRegistration = await DeviceRegistration.findById(transfer.oldRegistrationId).session(session);
-        const proposedDevice = await Device.findById(transfer.proposedDeviceId).session(session);
         if (!oldRegistration || String(oldRegistration.userId) !== String(transfer.userId) || String(oldRegistration.deviceId) !== String(transfer.oldDeviceId)) {
           const error = new Error("The original device registration no longer matches this request.");
           error.statusCode = 409;
@@ -325,11 +381,11 @@ router.post("/device-transfers/:requestId/:decision", csrfProtection, async (req
         await newRegistration.save({ session });
         transfer.status = "approved";
         transfer.approvedAt = now;
-        reviewed = { requestId: String(transfer._id), registrationId: String(newRegistration._id) };
+        reviewed = { status: transfer.status };
       } else {
         transfer.status = "rejected";
         transfer.rejectedAt = now;
-        reviewed = { requestId: String(transfer._id) };
+        reviewed = { status: transfer.status };
       }
 
       transfer.reviewedByAdminId = req.user._id;
@@ -341,7 +397,7 @@ router.post("/device-transfers/:requestId/:decision", csrfProtection, async (req
       const after = { ...before, status: transfer.status };
       await audit(req, {
         action,
-        reason: `Founder ${decision === "approve" ? "approved" : "rejected"} transfer ${String(transfer._id)} from device ${String(transfer.oldDeviceId)} to device ${String(transfer.proposedDeviceId)}.`,
+        reason: `Founder ${decision === "approve" ? "approved" : "rejected"} a device transfer for ${memberLabel} from ${oldDeviceLabel} to ${proposedDeviceLabel}.`,
         targetUserId: transfer.userId,
         before,
         after,
@@ -350,6 +406,9 @@ router.post("/device-transfers/:requestId/:decision", csrfProtection, async (req
           oldRegistrationId: String(transfer.oldRegistrationId),
           oldDeviceId: String(transfer.oldDeviceId),
           proposedDeviceId: String(transfer.proposedDeviceId),
+          accountLabel: memberLabel,
+          oldDeviceLabel,
+          proposedDeviceLabel,
           reviewedAt: now.toISOString()
         }
       }, session);
@@ -367,22 +426,22 @@ router.post("/device-transfers/:requestId/:decision", csrfProtection, async (req
         method: req.method,
         path: String(req.originalUrl || req.path).slice(0, 500),
         requestId: req.id || null,
-        message: `Founder ${decision === "approve" ? "approved" : "rejected"} device transfer ${String(transfer._id)} for account ${String(transfer.userId)} from device ${String(transfer.oldDeviceId)} to device ${String(transfer.proposedDeviceId)}.`
+        message: `Founder ${decision === "approve" ? "approved" : "rejected"} a device transfer for ${memberLabel} from ${oldDeviceLabel} to ${proposedDeviceLabel}.`
       }, { session });
 
       await createAccountNotification({
         recipientId: transfer.userId,
         type: "account_security",
         title: `Device transfer ${decision === "approve" ? "approved" : "rejected"}`,
-        body: decision === "approve"
-          ? "A Founder approved the new browser for your account."
-          : "A Founder rejected the new browser access request. Your existing device registration was not replaced.",
+        body: (decision === "approve"
+          ? `A Founder approved the device transfer for ${memberLabel} from ${oldDeviceLabel} to ${proposedDeviceLabel}.`
+          : `A Founder rejected the device transfer request for ${memberLabel} from ${oldDeviceLabel} to ${proposedDeviceLabel}. Your existing device registration was not replaced.`).slice(0, 500),
         category: "security",
         url: "/dashboard/profile.html",
         dedupeKey: `security:device-transfer:${transfer._id}:${decision === "approve" ? "approved" : "rejected"}`,
         session
       });
-      reviewed.reviewedAt = now;
+      reviewed = { status: transfer.status, reviewedAt: now };
     });
     return res.json({ success: true, message: `Device transfer ${decision === "approve" ? "approved" : "rejected"}.`, data: reviewed });
   } catch (error) {
@@ -946,12 +1005,12 @@ router.get("/activities", async (req, res) => {
     if (safeId(req.query.userId)) auditFilter.$or = [{ actorUserId: req.query.userId }, { targetUserId: req.query.userId }];
     if (filter.createdAt) auditFilter.createdAt = filter.createdAt;
     const [security, founderActions] = await Promise.all([
-      SecurityEvent.find(securityFilter).sort({ createdAt: -1 }).limit(500).populate("userId", "username firstName lastName").lean(),
+      SecurityEvent.find(securityFilter).sort({ createdAt: -1 }).limit(500).populate("userId", "username firstName lastName").populate("actorUserId", "username firstName lastName").populate("targetUserId", "username firstName lastName").populate("deviceId", "deviceLabel manufacturer deviceModel platform browser").lean(),
       FounderAuditLog.find(auditFilter).sort({ createdAt: -1 }).limit(500).populate("actorUserId", "username firstName lastName").populate("targetUserId", "username firstName lastName").lean()
     ]);
     let data = [
-      ...security.map(row => ({ id: String(row._id), category: "security", action: row.eventType, description: row.message, actor: row.userId || null, createdAt: row.createdAt, outcome: row.outcome })),
-      ...founderActions.map(row => ({ id: String(row._id), category: "founder", action: row.action, description: row.reason, actor: row.actorUserId || null, target: row.targetUserId || null, createdAt: row.createdAt, before: row.before, after: row.after }))
+      ...security.map(row => ({ category: "security", action: row.eventType, description: activityDescription(row), actor: publicUser(row.actorUserId || row.userId), target: publicUser(row.targetUserId), createdAt: row.createdAt, outcome: row.outcome })),
+      ...founderActions.map(row => ({ category: "founder", action: row.action, description: row.action.startsWith("device-transfer.") ? transferAuditDescription(row) : (hasObjectId(row.reason) ? row.action : row.reason), actor: publicUser(row.actorUserId), target: publicUser(row.targetUserId), createdAt: row.createdAt }))
     ];
     if (req.query.q) {
       const q = clean(req.query.q, 120).toLowerCase();
@@ -998,10 +1057,34 @@ router.get("/audit", async (req, res) => {
     const filter = {};
     if (req.query.action) filter.action = clean(req.query.action, 100);
     if (safeId(req.query.userId)) filter.$or = [{ actorUserId: req.query.userId }, { targetUserId: req.query.userId }];
-    const [data, total] = await Promise.all([
+    const [records, total] = await Promise.all([
       FounderAuditLog.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).populate("actorUserId", "firstName lastName username email").populate("targetUserId", "firstName lastName username email").lean(),
       FounderAuditLog.countDocuments(filter)
     ]);
+    const data = records.map(row => {
+      if (!String(row.action || "").startsWith("device-transfer.")) return {
+        action: row.action,
+        reason: hasObjectId(row.reason) ? row.action : row.reason,
+        actor: publicUser(row.actorUserId),
+        target: publicUser(row.targetUserId),
+        createdAt: row.createdAt
+      };
+      return {
+        action: row.action,
+        reason: transferAuditDescription(row),
+        actor: publicUser(row.actorUserId),
+        target: publicUser(row.targetUserId),
+        createdAt: row.createdAt,
+        before: row.before ? { status: row.before.status || null } : null,
+        after: row.after ? { status: row.after.status || null } : null,
+        metadata: {
+          account: row.metadata?.accountLabel || accountDisplayName(row.targetUserId),
+          oldDevice: row.metadata?.oldDeviceLabel || "previous device",
+          proposedDevice: row.metadata?.proposedDeviceLabel || "proposed device",
+          reviewedAt: row.metadata?.reviewedAt || row.createdAt
+        }
+      };
+    });
     return res.json({ success: true, data, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
   } catch (error) {
     console.error("Founder audit query failed:", error.message);

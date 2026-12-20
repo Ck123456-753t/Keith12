@@ -14,6 +14,7 @@ const MinuteTransaction = require("../src/models/TranscriptionMinuteTransaction"
 const FounderAudit = require("../src/models/FounderAuditLog");
 const ReferralHistory = require("../src/models/FounderReferralHistory");
 const FounderSession = require("../src/models/FounderSession");
+const SecurityEvent = require("../src/models/SecurityEvent");
 const Device = require("../src/models/Device");
 const DeviceRegistration = require("../src/models/DeviceRegistration");
 const DeviceTransferRequest = require("../src/models/DeviceTransferRequest");
@@ -36,6 +37,9 @@ const originals = {
   minuteFindOneAndUpdate: MinuteWallet.findOneAndUpdate,
   minuteTxCreate: MinuteTransaction.create,
   auditCreate: FounderAudit.create,
+  auditFind: FounderAudit.find,
+  auditCountDocuments: FounderAudit.countDocuments,
+  securityEventFind: SecurityEvent.find,
   transferFind: DeviceTransferRequest.find,
   transferFindById: DeviceTransferRequest.findById,
   registrationFindById: DeviceRegistration.findById,
@@ -75,7 +79,11 @@ let membershipWriteCount;
 let pendingTransfer;
 let oldRegistration;
 let proposedDevice;
+let oldDevice;
 let capturedSecurityEvents;
+let capturedNotifications;
+let auditRecordsForRead;
+let securityEventsForRead;
 
 function tokenFor({ issuer = "primetask-founder-hq", audience = "primetask-founder-hq" } = {}) {
   return jwt.sign({ sub: founderId, sv: 0, jti: "founder-session-test-id" }, process.env.JWT_SECRET, {
@@ -125,6 +133,9 @@ beforeEach(() => {
   capturedTransactions = [];
   capturedAudits = [];
   capturedSecurityEvents = [];
+  capturedNotifications = [];
+  auditRecordsForRead = [];
+  securityEventsForRead = [];
   capturedReferrals = [];
   walletUpdateCount = 0;
   sessionActive = true;
@@ -140,8 +151,9 @@ beforeEach(() => {
   pendingTransfer = null;
   oldRegistration = null;
   proposedDevice = null;
+  oldDevice = null;
   targetMember = {
-    _id: memberId, role: "user", status: "active", sessionVersion: 4, referredBy: null,
+    _id: memberId, firstName: "Member", lastName: "Tester", username: "member_tester", role: "user", status: "active", sessionVersion: 4, referredBy: null,
     save: async function save() { return this; }
   };
   userLookup.set(memberId, targetMember);
@@ -155,8 +167,15 @@ beforeEach(() => {
   User.findById = id => {
     if (String(id) !== founderId) {
       return {
-        select() { return this; },
-        session: async () => userLookup.get(String(id)) || null
+        selectedFields: "",
+        select(fields) { this.selectedFields = fields; return this; },
+        session: async () => userLookup.get(String(id)) || {
+          _id: memberId,
+          firstName: "Member",
+          lastName: "Tester",
+          username: "member_tester",
+          status: "active"
+        }
       };
     }
     founderProfile.role = role;
@@ -185,6 +204,13 @@ beforeEach(() => {
     capturedAudits.push(...records);
     return records;
   };
+  const readQuery = rows => ({
+    sort() { return this; }, skip() { return this; }, limit() { return this; }, populate() { return this; },
+    lean: async () => rows
+  });
+  FounderAudit.find = () => readQuery(auditRecordsForRead);
+  FounderAudit.countDocuments = async () => auditRecordsForRead.length;
+  SecurityEvent.find = () => readQuery(securityEventsForRead);
   ReferralHistory.create = async records => { capturedReferrals.push(...records); return records; };
   FounderSession.findOne = () => ({ select: async () => sessionActive ? ({ _id: "507f1f77bcf86cd799439015", lastSeenAt: new Date() }) : null });
   FounderSession.find = () => ({
@@ -209,8 +235,14 @@ beforeEach(() => {
   DeviceRegistration.findOne = () => ({ session: async () => oldRegistration?.status === "active" ? oldRegistration : null });
   DeviceRegistration.updateOne = async () => ({ modifiedCount: 1 });
   DeviceRegistration.prototype.save = async function save() { this._id = this._id || "507f1f77bcf86cd799439099"; return this; };
-  Device.findById = () => ({ session: async () => proposedDevice });
-  Notification.create = async () => [{ _id: "507f1f77bcf86cd799439098" }];
+  Device.findById = id => ({
+    select() { return this; },
+    session: async () => String(id) === String(pendingTransfer?.oldDeviceId) ? oldDevice : proposedDevice
+  });
+  Notification.create = async records => {
+    capturedNotifications.push(...records);
+    return records.map(() => ({ _id: "507f1f77bcf86cd799439098" }));
+  };
   PushOutbox.create = async () => [];
   mongoose.startSession = async () => ({
     withTransaction: async callback => callback(),
@@ -226,6 +258,9 @@ afterEach(() => {
   MinuteWallet.findOneAndUpdate = originals.minuteFindOneAndUpdate;
   MinuteTransaction.create = originals.minuteTxCreate;
   FounderAudit.create = originals.auditCreate;
+  FounderAudit.find = originals.auditFind;
+  FounderAudit.countDocuments = originals.auditCountDocuments;
+  SecurityEvent.find = originals.securityEventFind;
   DeviceTransferRequest.find = originals.transferFind;
   DeviceTransferRequest.findById = originals.transferFindById;
   DeviceRegistration.findById = originals.registrationFindById;
@@ -323,7 +358,8 @@ function seedPendingTransfer() {
     deviceId: pendingTransfer.oldDeviceId,
     status: "active"
   };
-  proposedDevice = { _id: pendingTransfer.proposedDeviceId, status: "active" };
+  proposedDevice = { _id: pendingTransfer.proposedDeviceId, status: "active", deviceLabel: "Travel phone" };
+  oldDevice = { _id: pendingTransfer.oldDeviceId, status: "active", deviceLabel: "Original laptop" };
 }
 
 test("Founder can approve a transfer without a reason and audit founder, time, account, and device details", async () => {
@@ -334,6 +370,8 @@ test("Founder can approve a transfer without a reason and audit founder, time, a
 
   assert.equal(response.status, 200);
   assert.equal(body.success, true);
+  assert.equal(body.data.status, "approved");
+  assert.equal(JSON.stringify(body).includes(pendingTransfer._id), false);
   assert.equal(pendingTransfer.status, "approved");
   assert.equal(String(pendingTransfer.reviewedByAdminId), founderId);
   assert.ok(pendingTransfer.reviewedAt instanceof Date);
@@ -342,13 +380,28 @@ test("Founder can approve a transfer without a reason and audit founder, time, a
   assert.equal(String(capturedAudits[0].actorUserId), founderId);
   assert.equal(String(capturedAudits[0].targetUserId), memberId);
   assert.equal(capturedAudits[0].action, "device-transfer.approve");
-  assert.match(capturedAudits[0].reason, /transfer .* from device .* to device/);
+  assert.equal(capturedAudits[0].reason, "Founder approved a device transfer for @member_tester from Original laptop to Travel phone.");
   assert.equal(capturedAudits[0].metadata.transferRequestId, pendingTransfer._id);
   assert.equal(capturedAudits[0].metadata.oldDeviceId, pendingTransfer.oldDeviceId);
   assert.equal(capturedAudits[0].metadata.proposedDeviceId, pendingTransfer.proposedDeviceId);
+  assert.equal(capturedAudits[0].metadata.accountLabel, "@member_tester");
+  assert.equal(capturedAudits[0].metadata.oldDeviceLabel, "Original laptop");
+  assert.equal(capturedAudits[0].metadata.proposedDeviceLabel, "Travel phone");
   assert.equal(capturedAudits[0].metadata.reviewedAt, pendingTransfer.reviewedAt.toISOString());
   assert.equal(capturedSecurityEvents[0].actorUserId, founderId);
   assert.match(capturedSecurityEvents[0].message, /approved.*device transfer/);
+  assert.match(capturedSecurityEvents[0].message, /@member_tester/);
+  assert.equal(/\b[a-f\d]{24}\b/i.test(capturedSecurityEvents[0].message), false);
+  assert.equal(capturedNotifications[0].body, "A Founder approved the device transfer for @member_tester from Original laptop to Travel phone.");
+  assert.equal(/\b[a-f\d]{24}\b/i.test(capturedNotifications[0].body), false);
+
+  auditRecordsForRead = [{ ...capturedAudits[0], actorUserId: founderProfile, targetUserId: targetMember }];
+  const auditRead = await request("/audit");
+  assert.equal(auditRead.response.status, 200);
+  assert.equal(auditRead.body.data[0].reason, capturedAudits[0].reason);
+  assert.equal(JSON.stringify(auditRead.body).includes(pendingTransfer._id), false);
+  assert.equal(JSON.stringify(auditRead.body).includes(pendingTransfer.oldDeviceId), false);
+  assert.equal(JSON.stringify(auditRead.body).includes(pendingTransfer.proposedDeviceId), false);
 });
 
 test("Founder can reject a transfer without a reason and preserves the original registration", async () => {
@@ -360,15 +413,26 @@ test("Founder can reject a transfer without a reason and preserves the original 
 
   assert.equal(response.status, 200);
   assert.equal(body.success, true);
+  assert.equal(body.data.status, "rejected");
+  assert.equal(JSON.stringify(body).includes(pendingTransfer._id), false);
   assert.equal(pendingTransfer.status, "rejected");
   assert.equal(String(pendingTransfer.reviewedByAdminId), founderId);
   assert.ok(pendingTransfer.reviewedAt instanceof Date);
   assert.equal(pendingTransfer.reviewReason, null);
   assert.equal(oldRegistration.status, originalStatus);
   assert.equal(capturedAudits[0].action, "device-transfer.reject");
-  assert.match(capturedAudits[0].reason, /transfer .* from device .* to device/);
+  assert.equal(capturedAudits[0].reason, "Founder rejected a device transfer for @member_tester from Original laptop to Travel phone.");
   assert.equal(capturedAudits[0].metadata.proposedDeviceId, pendingTransfer.proposedDeviceId);
   assert.equal(capturedSecurityEvents[0].eventType, "device_transfer_rejected");
+  assert.match(capturedSecurityEvents[0].message, /@member_tester/);
+  assert.equal(/\b[a-f\d]{24}\b/i.test(capturedSecurityEvents[0].message), false);
+  assert.equal(capturedNotifications[0].body, "A Founder rejected the device transfer request for @member_tester from Original laptop to Travel phone. Your existing device registration was not replaced.");
+  assert.equal(/\b[a-f\d]{24}\b/i.test(capturedNotifications[0].body), false);
+
+  auditRecordsForRead = [{ ...capturedAudits[0], actorUserId: founderProfile, targetUserId: targetMember }];
+  const auditRead = await request("/audit");
+  assert.equal(auditRead.response.status, 200);
+  assert.equal(/\b[a-f\d]{24}\b/i.test(JSON.stringify(auditRead.body)), false);
 });
 
 test("Founder device-transfer mutations still require CSRF protection", async () => {
