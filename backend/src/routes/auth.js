@@ -16,6 +16,8 @@ const {
   PERSISTENT_SESSION_COOKIE_MAX_AGE
 } = require("../services/authCookiePolicy");
 const { matchesOperatorCredentials } = require("../middleware/portalAccess");
+const { createAccountNotification } = require("../services/notificationService");
+const Device = require("../models/Device");
 
 const router = express.Router();
 
@@ -609,6 +611,19 @@ router.post("/login", async (req, res) => {
       deviceId: deviceAccess.deviceId,
       ipAddress: req.ip || null,
       userAgent: String(req.get("user-agent") || "").slice(0, 1000) || null
+    });
+    const device = await Device.findById(deviceAccess.deviceId).select("deviceLabel platform browser").lean();
+    await createAccountNotification({
+      recipientId: user._id,
+      type: "account_security",
+      title: "New Login Detected",
+      body: `A new login to your PrimeTask account was detected from ${device?.deviceLabel || device?.browser || "an authorized device"}. Location: unavailable.`,
+      category: "security",
+      url: "/dashboard/profile.html",
+      dedupeKey: `login:${tokenId}`,
+      priority: "high",
+      metadata: { deviceId: String(deviceAccess.deviceId), deviceName: device?.deviceLabel || device?.browser || "Authorized device", location: null, sessionId: tokenId },
+      session: null
     });
     const token = createToken(user, {
       tokenId,

@@ -1,7 +1,7 @@
 "use strict";
 
 const CACHE_PREFIX = "primetask-workspace-";
-const CACHE_NAME = "primetask-workspace-v3";
+const CACHE_NAME = "primetask-workspace-v4";
 const MANIFEST_PATH = "/offline-precache.json";
 
 function isProtectedPath(pathname) {
@@ -320,6 +320,8 @@ self.addEventListener("push", event => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
+      icon: new URL("/assets/primetask-logo.png", self.location.origin).href,
+      badge: new URL("/assets/notification-badge.svg", self.location.origin).href,
       tag: payload.notificationId
         ? `ptw-${String(payload.notificationId).slice(0, 100)}`
         : "ptw-account",

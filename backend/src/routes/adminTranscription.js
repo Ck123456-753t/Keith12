@@ -16,6 +16,7 @@ const Submission = require("../models/TranscriptionSubmission");
 const Wallet = require("../models/TranscriptionWallet");
 const WalletTransaction = require("../models/TranscriptionWalletTransaction");
 const { sendTranscriptionApprovalEmail } = require("../services/achievementNotificationEmailService");
+const { publishTemplate } = require("../services/notificationService");
 const Withdrawal = require("../models/TranscriptionWithdrawal");
 const MinutePurchase = require("../models/TranscriptionMinutePurchase");
 
@@ -1199,6 +1200,30 @@ router.patch("/submissions/:id/review", async (req, res) => {
         );
         await job.save({ session });
 
+        await publishTemplate({
+          template: "transcription_rejected",
+          values: {
+            job_id: String(job._id),
+            reason: reviewNote,
+            deadline: job.assignmentExpiresAt.toISOString(),
+            currency: "USD"
+          },
+          recipientId: submission.userId,
+          type: "transcription_update",
+          eventId: `transcription-review:${submission._id}:${submission.reviewHistory.length}`,
+          dedupeKey: `transcription-review:${submission._id}:${submission.reviewHistory.length}`,
+          metadata: {
+            submissionId: String(submission._id),
+            jobId: String(job._id),
+            status: "rejected",
+            resubmissionDeadline: job.assignmentExpiresAt.toISOString(),
+            currency: "USD"
+          },
+          pushTitle: "PrimeTask Workspace",
+          pushBody: "Your transcription submission has an update. Sign in to review it.",
+          session
+        });
+
         result = {
           decision,
           submissionId: String(submission._id),
@@ -1288,6 +1313,32 @@ router.patch("/submissions/:id/review", async (req, res) => {
         currency: "USD",
         walletBalance: creditedWallet.availableBalanceCents / 100
       };
+
+      await publishTemplate({
+        template: "transcription_approved",
+        values: {
+          job_id: String(job._id),
+          amount: (submission.rewardCents / 100).toFixed(2),
+          wallet_balance: (creditedWallet.availableBalanceCents / 100).toFixed(2),
+          currency: "USD"
+        },
+        recipientId: submission.userId,
+        type: "transcription_update",
+        eventId: `transcription-review:${submission._id}:${submission.reviewHistory.length}`,
+        dedupeKey: `transcription-review:${submission._id}:${submission.reviewHistory.length}`,
+        metadata: {
+          submissionId: String(submission._id),
+          jobId: String(job._id),
+          status: "approved",
+          amountCents: submission.rewardCents,
+          walletBalanceCents: creditedWallet.availableBalanceCents,
+          currency: "USD",
+          reference
+        },
+        pushTitle: "PrimeTask Workspace",
+        pushBody: "Your transcription submission has an update. Sign in to review it.",
+        session
+      });
     });
 
     if (decision === "approve" && notificationUserId) {

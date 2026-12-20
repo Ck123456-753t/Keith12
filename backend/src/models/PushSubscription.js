@@ -9,6 +9,12 @@ const pushSubscriptionSchema = new mongoose.Schema({
     required: true,
     index: true
   },
+  deviceId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Device",
+    default: null,
+    index: true
+  },
   endpoint: {
     type: String,
     required: true,

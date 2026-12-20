@@ -48,6 +48,7 @@ button{font:inherit}
 .notification.unread{border-left:4px solid #3b82f6;background:#0e2038}
 .notification:focus-visible{outline:2px solid #8ab4ff;outline-offset:3px}
 .notice-icon{display:grid;place-items:center;flex:0 0 39px;width:39px;height:39px;border-radius:12px;background:#17365d;color:#9cc4ff;font-size:18px}
+.notice-icon img{width:25px;height:25px;object-fit:contain}
 .notice-copy{flex:1;min-width:0}
 .notice-heading{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
 .notice-heading strong{font-size:15px;color:#f1f5fb}
@@ -69,7 +70,7 @@ button{font:inherit}
     <a class="ptw-menu-link" href="/dashboard/"><span class="ptw-menu-icon">⌂</span>Dashboard</a>
     <a class="ptw-menu-link" href="/dashboard/services"><span class="ptw-menu-icon">▦</span>Services</a>
     <a class="ptw-menu-link" href="/dashboard/chat"><span class="ptw-menu-icon">◉</span>PRIMECHAT</a>
-    <a class="ptw-menu-link" href="/dashboard/notifications" aria-current="page"><span class="ptw-menu-icon">♧</span>Notifications</a>
+    <a class="ptw-menu-link" href="/dashboard/notifications" aria-current="page"><span class="ptw-menu-icon"><img src="/assets/primetask-logo.png" width="20" height="20" alt="PrimeTask"></span>Notifications</a>
     <a class="ptw-menu-link" href="/dashboard/wallet"><span class="ptw-menu-icon">◈</span>My Wallet</a>
     <a class="ptw-menu-link" href="/dashboard/membership"><span class="ptw-menu-icon">▣</span>Membership</a>
     <a class="ptw-menu-link" href="/dashboard/transactions"><span class="ptw-menu-icon">↕</span>Transactions</a>
@@ -171,6 +172,7 @@ button{font:inherit}
       earnings: "Earnings",
       security: "Security",
       account: "Account"
+      ,work: "Work updates", messages: "Messages", announcements: "Announcements"
     };
     return labels[category] || "Account";
   }
@@ -219,9 +221,16 @@ button{font:inherit}
         (item.readAt ? "" : "Unread: ") + (item.title || "PrimeTask Workspace") +
         ". " + (item.body || "Open notification"));
 
-      const icon = document.createElement("div");
+      const icon = document.createElement("span");
       icon.className = "notice-icon";
-      icon.setAttribute("aria-hidden", "true");
+      if (item.category === "account" || item.category === "announcements") {
+        const logo = document.createElement("img");
+        logo.src = "/assets/primetask-logo.png";
+        logo.alt = "PrimeTask";
+        icon.append(logo);
+      } else {
+        icon.textContent = iconFor(item);
+      }
       icon.textContent = iconFor(item);
 
       const copy = document.createElement("div");
@@ -290,7 +299,7 @@ button{font:inherit}
     $("refreshButton").disabled = true;
     setStatus("Loading your notifications…");
     try {
-      const data = await api("/notifications?limit=100");
+      const data = await api("/notifications?limit=50");
       state.notifications = Array.isArray(data.notifications) ? data.notifications : [];
       state.unreadCount = Number.isFinite(Number(data.unreadCount))
         ? Math.max(0, Number(data.unreadCount))
@@ -389,6 +398,12 @@ button{font:inherit}
     try {
       await api("/auth/me");
       await loadNotifications();
+      if (typeof EventSource === "function") {
+        const stream = new EventSource((window.PTW_API_BASE || "/api") + "/notifications/stream", { withCredentials: true });
+        stream.addEventListener("notification", () => loadNotifications());
+        stream.onerror = () => { /* authenticated polling remains the fallback */ };
+      }
+      window.setInterval(() => loadNotifications(), 30000);
     } catch (error) {
       if (!String(error.message).toLowerCase().includes("session")) {
         setStatus(error.message || "Unable to verify your account.", true);

@@ -261,6 +261,18 @@ router.post("/", async (req, res) => {
       withdrawal.transactionId = transaction._id;
       await withdrawal.save({ session });
 
+      await createAccountNotification({
+        recipientId: req.user._id,
+        type: "withdrawal_requested",
+        title: "Withdrawal Request Received",
+        body: `Your withdrawal request of USD ${centsToUSD(amountCents).toFixed(2)} (KSh ${payoutAmountKes}) has been received and is awaiting approval. Reference: ${publicReference}. Status: ${withdrawal.status}.`,
+        category: "payments",
+        url: "/dashboard/transactions.html",
+        dedupeKey: `withdrawal:${requestId}:requested`,
+        metadata: { transactionAmount: centsToUSD(amountCents), currency: "USD", payoutAmountKes, reference: publicReference, status: withdrawal.status, createdAt: withdrawal.createdAt },
+        session
+      });
+
       result = {
         requestId,
         publicReference,
@@ -497,10 +509,11 @@ router.post("/:requestId/approve", async (req, res) => {
         recipientId: withdrawal.userId,
         type: "withdrawal_approved",
         title: "Withdrawal approved",
-        body: "Your withdrawal request has been approved. Payment has not yet been sent.",
+        body: `Your withdrawal of USD ${centsToUSD(withdrawal.amountCents).toFixed(2)} (KSh ${withdrawal.payoutAmountKes || "—"}) has been approved. Payment has not yet been sent. Reference: ${withdrawal.publicReference || withdrawal.requestId}. Status: approved.`,
         category: "payments",
         url: "/dashboard/wallet.html",
         dedupeKey: `withdrawal:${withdrawal.requestId}:approved`,
+        metadata: { amount: centsToUSD(withdrawal.amountCents), currency: "USD", payoutAmountKes: withdrawal.payoutAmountKes, reference: withdrawal.publicReference || withdrawal.requestId, status: "approved" },
         session
       });
 
@@ -1126,10 +1139,11 @@ router.post("/:requestId/reject", async (req, res) => {
         recipientId: withdrawal.userId,
         type: "withdrawal_rejected",
         title: "Withdrawal rejected",
-        body: "Your withdrawal request was rejected and the reserved balance has been released.",
+        body: `Your withdrawal request of USD ${centsToUSD(withdrawal.amountCents).toFixed(2)} was rejected. Reason: ${reason}. Reference: ${withdrawal.publicReference || withdrawal.requestId}. Status: rejected.`,
         category: "payments",
         url: "/dashboard/wallet.html",
         dedupeKey: `withdrawal:${withdrawal.requestId}:rejected`,
+        metadata: { amount: centsToUSD(withdrawal.amountCents), currency: "USD", reference: withdrawal.publicReference || withdrawal.requestId, status: "rejected", reason },
         session
       });
 

@@ -13,6 +13,7 @@ const DeviceRegistration = require("../models/DeviceRegistration");
 const DeviceTransferRequest = require("../models/DeviceTransferRequest");
 const User = require("../models/User");
 const UserSession = require("../models/UserSession");
+const PushSubscription = require("../models/PushSubscription");
 const SecurityEvent = require("../models/SecurityEvent");
 const pushOutboxWorker = require("../services/pushOutboxWorker");
 
@@ -376,6 +377,7 @@ router.post("/devices/transfers/:requestId/approve", async (req, res) => {
         { $set: { revokedAt: now, revokedReason: "Device transfer approved" } },
         { session }
       );
+      await PushSubscription.deleteMany({ userId: transfer.userId, deviceId: transfer.oldDeviceId }, { session });
 
       transfer.status = "approved";
       transfer.reviewedByAdminId = req.user._id;
@@ -645,6 +647,8 @@ router.post("/devices/:deviceId/ban", async (req, res) => {
         } },
         { session }
       );
+      await UserSession.updateMany({ deviceId: device._id, revokedAt: null }, { $set: { revokedAt: now, revokedReason: "Device banned" } }, { session });
+      await PushSubscription.deleteMany({ deviceId: device._id }, { session });
 
       const transfers = await DeviceTransferRequest.updateMany(
         { proposedDeviceId: device._id, status: "pending" },

@@ -705,6 +705,10 @@ body[data-chat-theme="light"] {
 
       state.messages = Array.isArray(data.messages) ? data.messages : [];
       renderMessages();
+      await api("/notifications/messages/read", {
+        method: "PATCH",
+        body: JSON.stringify({ conversationId: selectedId })
+      }).catch(() => {});
     } catch (error) {
       if (
         selectedId === state.selectedId &&

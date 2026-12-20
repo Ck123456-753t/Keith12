@@ -126,6 +126,8 @@ module.exports = async function requireAuth(req, res, next) {
 
     req.user = user;
     req.authenticated = true;
+    req.authSession = activeSession;
+    req.deviceId = deviceAccess.deviceId;
     next();
   } catch (error) {
     if (

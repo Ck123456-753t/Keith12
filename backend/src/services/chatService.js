@@ -10,7 +10,7 @@ const ChatStreak = require("../models/ChatStreak");
 const ChatStreakDay = require("../models/ChatStreakDay");
 const MarketingWallet = require("../models/MarketingWallet");
 const MarketingWalletTransaction = require("../models/MarketingWalletTransaction");
-const Notification = require("../models/Notification");
+const { createNotification } = require("./notificationService");
 
 const {
   STREAK_UNLOCK_DAYS,
@@ -414,17 +414,24 @@ async function sendMessage(currentUser, conversationId, rawText) {
       }
 
       if (recipientIds.length) {
-        await Notification.insertMany(
-          recipientIds.map((recipientId) => ({
+        for (const recipientId of recipientIds) {
+          await createNotification({
             recipientId,
             type: "chat_message",
+            title: "New message",
+            body: "You have a new message. Open PRIMECHAT to read it.",
+            category: "messages",
+            url: `/dashboard/chat.html?conversation=${conversation._id}`,
+            eventId: `chat-message:${createdMessage._id}:${recipientId}`,
+            dedupeKey: `chat-message:${createdMessage._id}:${recipientId}`,
+            pushTitle: "PrimeTask Workspace",
+            pushBody: "You have a new message. Sign in to view it.",
+            metadata: { conversationId: String(conversation._id) },
             conversationId: conversation._id,
             messageId: createdMessage._id,
-            createdAt: now,
-            updatedAt: now
-          })),
-          { session }
-        );
+            session
+          });
+        }
       }
     });
   } finally {
@@ -612,23 +619,34 @@ async function qualifyStreakDay(conversationId, dayKey) {
             description: "PrimeTask Chat streak reward"
           }], { session });
 
-          await Notification.create([{
+          await createNotification({
             recipientId: participantId,
             type: "chat_streak_reward",
-            conversationId
-          }], { session });
+            title: "PRIMECHAT streak reward",
+            body: `A USD ${ (rewardCents / 100).toFixed(2) } chat streak reward was added to your marketing wallet.`,
+            category: "earnings",
+            url: "/dashboard/chat.html",
+            dedupeKey: `chat-streak:${idOf(conversationId)}:${dayKey}:${userId}:reward-notification`,
+            eventId: `chat-streak:${idOf(conversationId)}:${dayKey}:${userId}:reward-notification`,
+            session
+          });
         }
       }
 
       if (next.streakDays === STREAK_UNLOCK_DAYS) {
-        await Notification.insertMany(
-          participantIds.map((recipientId) => ({
+        for (const recipientId of participantIds) {
+          await createNotification({
             recipientId,
             type: "chat_streak_unlocked",
-            conversationId
-          })),
-          { session }
-        );
+            title: "PRIMECHAT reward streak unlocked",
+            body: "You and your partner unlocked chat streak rewards.",
+            category: "earnings",
+            url: "/dashboard/chat.html",
+            dedupeKey: `chat-streak:${idOf(conversationId)}:${dayKey}:${idOf(recipientId)}:unlocked`,
+            eventId: `chat-streak:${idOf(conversationId)}:${dayKey}:${idOf(recipientId)}:unlocked`,
+            session
+          });
+        }
       }
 
       result = {

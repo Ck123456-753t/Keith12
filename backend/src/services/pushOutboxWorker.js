@@ -120,9 +120,12 @@ function createPushOutboxWorker({
     const payload = {
       notificationId: String(notification._id),
       type: notification.type,
-      title: notification.title || "PrimeTask Workspace",
-      body: notification.body || "You have a new account notification.",
-      url: notification.url || "/dashboard/"
+      title: notification.pushTitle || "PrimeTask Workspace",
+      body: notification.pushBody || "You have a new PrimeTask notification. Sign in to view it.",
+      url: notification.url || "/dashboard/",
+      icon: "/assets/primetask-logo.png",
+      badge: "/assets/notification-badge.svg",
+      tag: `ptw-${String(notification._id).slice(0, 100)}`
     };
 
     let delivered = 0;

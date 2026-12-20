@@ -10,6 +10,10 @@ const NotesWallet = require("../models/NotesWallet");
 const NotesTransaction = require("../models/NotesTransaction");
 const NotesSubmission = require("../models/NotesSubmission");
 const { sendNotesApprovalEmail } = require("../services/achievementNotificationEmailService");
+const {
+  createNotification,
+  publishTemplate
+} = require("../services/notificationService");
 
 const router = express.Router();
 
@@ -296,6 +300,32 @@ router.patch("/:id/review", async (req, res) => {
 
         await submission.save({ session });
 
+        await publishTemplate({
+          template: "notes_approved",
+          values: {
+            job_id: String(task._id),
+            amount: (rewardCents / 100).toFixed(2),
+            wallet_balance: (wallet.availableBalanceCents / 100).toFixed(2),
+            currency: "USD"
+          },
+          recipientId: submission.userId,
+          type: "notes_update",
+          eventId: `notes-review:${submission._id}:approved`,
+          dedupeKey: `notes-review:${submission._id}:approved`,
+          metadata: {
+            submissionId: String(submission._id),
+            taskId: String(task._id),
+            status: "approved",
+            amountCents: rewardCents,
+            walletBalanceCents: wallet.availableBalanceCents,
+            currency: "USD",
+            reference
+          },
+          pushTitle: "PrimeTask Workspace",
+          pushBody: "Your note-taking submission has an update. Sign in to review it.",
+          session
+        });
+
         result = {
           action,
           submissionId: String(submission._id),
@@ -335,6 +365,27 @@ router.patch("/:id/review", async (req, res) => {
         submission.reviewNotes = notes;
 
         await submission.save({ session });
+
+        await createNotification({
+          recipientId: submission.userId,
+          type: "notes_update",
+          title: "Notes Submission Reviewed",
+          body: notes
+            ? `Your notes submission for “${task.title}” was not approved. Review feedback: ${notes}`
+            : `Your notes submission for “${task.title}” was not approved. Sign in to review the submission status.`,
+          category: "work",
+          url: "/dashboard/services/note-taking/dashboard.html",
+          eventId: `notes-review:${submission._id}:rejected`,
+          dedupeKey: `notes-review:${submission._id}:rejected`,
+          metadata: {
+            submissionId: String(submission._id),
+            taskId: String(task._id),
+            status: "rejected"
+          },
+          pushTitle: "PrimeTask Workspace",
+          pushBody: "Your note-taking submission has an update. Sign in to review it.",
+          session
+        });
 
         result = {
           action,

@@ -402,11 +402,12 @@ async function completeVerifiedDeposit(verifiedPayment) {
       await createAccountNotification({
         recipientId: deposit.userId,
         type: "deposit_completed",
-        title: "Deposit received",
-        body: "Your deposit has been credited to your PrimeTask wallet.",
+        title: "Wallet Top-Up Successful",
+        body: `Your wallet has been topped up with USD ${centsToUSD(deposit.amountCents).toFixed(2)}. Your new wallet balance is USD ${centsToUSD(wallet.availableBalanceCents).toFixed(2)}. Reference: ${receipt}. Status: completed.`,
         category: "payments",
         url: "/dashboard/wallet.html",
         dedupeKey: `deposit:daraja:${deposit.requestId}:completed`,
+        metadata: { amount: centsToUSD(deposit.amountCents), currency: "USD", walletBalance: centsToUSD(wallet.availableBalanceCents), reference: receipt, status: "completed", completedAt: updated.completedAt },
         session
       });
 
@@ -738,13 +739,14 @@ async function reviewManualDeposit({ requestId, adminId, decision, reason, ipAdd
       await createAccountNotification({
         recipientId: deposit.userId,
         type: decision === "approve" ? "deposit_completed" : "deposit_rejected",
-        title: decision === "approve" ? "Deposit received" : "Deposit not approved",
+        title: decision === "approve" ? "Wallet Top-Up Successful" : "Wallet Top-Up Failed",
         body: decision === "approve"
-          ? "Your deposit has been credited to your PrimeTask wallet."
-          : "Your deposit request was not approved. Sign in to view the details.",
+          ? `Your wallet has been topped up with USD ${centsToUSD(deposit.amountCents).toFixed(2)}. Your new wallet balance is USD ${centsToUSD(availableBalanceCents || 0).toFixed(2)}. Reference: ${deposit.requestId}. Status: completed.`
+          : `Your wallet top-up of USD ${centsToUSD(deposit.amountCents).toFixed(2)} was unsuccessful. ${normalizedReason}. Your available balance remains unchanged. Reference: ${deposit.requestId}. Status: rejected.`,
         category: "payments",
         url: "/dashboard/wallet.html",
         dedupeKey: `deposit:manual:${deposit.requestId}:${finalStatus}`,
+        metadata: { amount: centsToUSD(deposit.amountCents), currency: "USD", walletBalance: availableBalanceCents === null ? null : centsToUSD(availableBalanceCents), reference: deposit.requestId, status: finalStatus, reason: decision === "reject" ? normalizedReason : undefined, completedAt: reviewedAt },
         session
       });
 

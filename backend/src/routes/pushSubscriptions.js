@@ -98,6 +98,7 @@ router.post("/subscriptions", requireAuth, async (req, res) => {
       {
         $set: {
           userId: req.user._id,
+          deviceId: req.deviceId || req.authSession?.deviceId || null,
           endpoint: subscription.endpoint,
           keys: {
             p256dh: keys.p256dh,
@@ -128,6 +129,7 @@ router.post("/subscriptions", requireAuth, async (req, res) => {
           {
             $set: {
               userId: req.user._id,
+              deviceId: req.deviceId || req.authSession?.deviceId || null,
               keys: {
                 p256dh: keys.p256dh,
                 auth: keys.auth

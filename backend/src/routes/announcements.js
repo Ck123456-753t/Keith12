@@ -4,6 +4,8 @@ const express = require("express");
 const mongoose = require("mongoose");
 const requireAuth = require("../middleware/requireAuth");
 const PlatformAnnouncement = require("../models/PlatformAnnouncement");
+const User = require("../models/User");
+const { createNotification } = require("../services/notificationService");
 
 const router = express.Router();
 const adminRouter = express.Router();
@@ -74,6 +76,23 @@ adminRouter.post("/", async (req, res, next) => {
       title: title.trim(), message: message.trim(), status,
       ...dates, createdBy: req.user._id
     });
+    if (item.status === "published" && item.startsAt <= new Date()) {
+      const recipients = await User.find({ status: "active", role: "user" }).select("_id").lean();
+      const summary = item.message.replace(/\s+/g, " ").trim().slice(0, 220);
+      for (const recipient of recipients) {
+        await createNotification({
+          recipientId: recipient._id,
+          type: "admin_announcement",
+          title: "New PrimeTask Announcement",
+          body: `${item.title}. ${summary}`,
+          category: "announcements",
+          url: `/dashboard/announcements.html?id=${item._id}`,
+          eventId: `announcement:${item._id}:${recipient._id}`,
+          dedupeKey: `announcement:${item._id}:${recipient._id}`,
+          session: null
+        });
+      }
+    }
     return res.status(201).json({ success: true, announcement: serialize(item) });
   } catch (error) { return next(error); }
 });
