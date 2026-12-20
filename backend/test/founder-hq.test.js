@@ -14,6 +14,11 @@ const MinuteTransaction = require("../src/models/TranscriptionMinuteTransaction"
 const FounderAudit = require("../src/models/FounderAuditLog");
 const ReferralHistory = require("../src/models/FounderReferralHistory");
 const FounderSession = require("../src/models/FounderSession");
+const Device = require("../src/models/Device");
+const DeviceRegistration = require("../src/models/DeviceRegistration");
+const DeviceTransferRequest = require("../src/models/DeviceTransferRequest");
+const Notification = require("../src/models/Notification");
+const PushOutbox = require("../src/models/PushOutbox");
 const deviceAccess = require("../src/services/deviceAccessService");
 const securityEventChain = require("../src/services/securityEventChainService");
 const mongoose = require("mongoose");
@@ -31,6 +36,15 @@ const originals = {
   minuteFindOneAndUpdate: MinuteWallet.findOneAndUpdate,
   minuteTxCreate: MinuteTransaction.create,
   auditCreate: FounderAudit.create,
+  transferFind: DeviceTransferRequest.find,
+  transferFindById: DeviceTransferRequest.findById,
+  registrationFindById: DeviceRegistration.findById,
+  registrationFindOne: DeviceRegistration.findOne,
+  registrationUpdateOne: DeviceRegistration.updateOne,
+  registrationSave: DeviceRegistration.prototype.save,
+  deviceFindById: Device.findById,
+  notificationCreate: Notification.create,
+  pushOutboxCreate: PushOutbox.create,
   referralCreate: ReferralHistory.create,
   sessionFindOne: FounderSession.findOne,
   sessionFind: FounderSession.find,
@@ -58,6 +72,10 @@ let walletUpdateCount;
 let sessionActive;
 let sessionHistory;
 let membershipWriteCount;
+let pendingTransfer;
+let oldRegistration;
+let proposedDevice;
+let capturedSecurityEvents;
 
 function tokenFor({ issuer = "primetask-founder-hq", audience = "primetask-founder-hq" } = {}) {
   return jwt.sign({ sub: founderId, sv: 0, jti: "founder-session-test-id" }, process.env.JWT_SECRET, {
@@ -106,6 +124,7 @@ beforeEach(() => {
   minuteBalance = 50;
   capturedTransactions = [];
   capturedAudits = [];
+  capturedSecurityEvents = [];
   capturedReferrals = [];
   walletUpdateCount = 0;
   sessionActive = true;
@@ -118,6 +137,9 @@ beforeEach(() => {
   }
   sessionHistory = [{ createdAt: new Date(), lastSeenAt: new Date(), expiresAt: new Date(Date.now() + 60_000), revokedAt: null }];
   userLookup = new Map();
+  pendingTransfer = null;
+  oldRegistration = null;
+  proposedDevice = null;
   targetMember = {
     _id: memberId, role: "user", status: "active", sessionVersion: 4, referredBy: null,
     save: async function save() { return this; }
@@ -174,7 +196,22 @@ beforeEach(() => {
     return { modifiedCount: 1 };
   };
   deviceAccess.authorizeRequestDevice = async () => ({ allowed: true });
-  securityEventChain.recordSecurityEvent = async () => ({ success: true });
+  securityEventChain.recordSecurityEvent = async event => {
+    capturedSecurityEvents.push(event);
+    return { success: true };
+  };
+  DeviceTransferRequest.find = () => ({
+    sort() { return this; }, limit() { return this; }, populate() { return this; },
+    lean: async () => pendingTransfer ? [pendingTransfer] : []
+  });
+  DeviceTransferRequest.findById = () => ({ session: async () => pendingTransfer });
+  DeviceRegistration.findById = () => ({ session: async () => oldRegistration });
+  DeviceRegistration.findOne = () => ({ session: async () => oldRegistration?.status === "active" ? oldRegistration : null });
+  DeviceRegistration.updateOne = async () => ({ modifiedCount: 1 });
+  DeviceRegistration.prototype.save = async function save() { this._id = this._id || "507f1f77bcf86cd799439099"; return this; };
+  Device.findById = () => ({ session: async () => proposedDevice });
+  Notification.create = async () => [{ _id: "507f1f77bcf86cd799439098" }];
+  PushOutbox.create = async () => [];
   mongoose.startSession = async () => ({
     withTransaction: async callback => callback(),
     endSession: async () => {}
@@ -189,6 +226,15 @@ afterEach(() => {
   MinuteWallet.findOneAndUpdate = originals.minuteFindOneAndUpdate;
   MinuteTransaction.create = originals.minuteTxCreate;
   FounderAudit.create = originals.auditCreate;
+  DeviceTransferRequest.find = originals.transferFind;
+  DeviceTransferRequest.findById = originals.transferFindById;
+  DeviceRegistration.findById = originals.registrationFindById;
+  DeviceRegistration.findOne = originals.registrationFindOne;
+  DeviceRegistration.updateOne = originals.registrationUpdateOne;
+  DeviceRegistration.prototype.save = originals.registrationSave;
+  Device.findById = originals.deviceFindById;
+  Notification.create = originals.notificationCreate;
+  PushOutbox.create = originals.pushOutboxCreate;
   ReferralHistory.create = originals.referralCreate;
   FounderSession.findOne = originals.sessionFindOne;
   FounderSession.find = originals.sessionFind;
@@ -259,6 +305,80 @@ test("Founder profile picture mutation endpoints require CSRF protection", async
     const { response } = await request(path, { method, body, csrf: false });
     assert.equal(response.status, 403);
   }
+});
+
+function seedPendingTransfer() {
+  pendingTransfer = {
+    _id: "507f1f77bcf86cd799439020",
+    userId: memberId,
+    oldRegistrationId: "507f1f77bcf86cd799439021",
+    oldDeviceId: "507f1f77bcf86cd799439022",
+    proposedDeviceId: "507f1f77bcf86cd799439023",
+    status: "pending",
+    save: async function save() { return this; }
+  };
+  oldRegistration = {
+    _id: pendingTransfer.oldRegistrationId,
+    userId: memberId,
+    deviceId: pendingTransfer.oldDeviceId,
+    status: "active"
+  };
+  proposedDevice = { _id: pendingTransfer.proposedDeviceId, status: "active" };
+}
+
+test("Founder can approve a transfer without a reason and audit founder, time, account, and device details", async () => {
+  seedPendingTransfer();
+  const { response, body } = await request(`/device-transfers/${pendingTransfer._id}/approve`, {
+    method: "POST", body: {}
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(body.success, true);
+  assert.equal(pendingTransfer.status, "approved");
+  assert.equal(String(pendingTransfer.reviewedByAdminId), founderId);
+  assert.ok(pendingTransfer.reviewedAt instanceof Date);
+  assert.equal(pendingTransfer.reviewReason, null);
+  assert.equal(capturedAudits.length, 1);
+  assert.equal(String(capturedAudits[0].actorUserId), founderId);
+  assert.equal(String(capturedAudits[0].targetUserId), memberId);
+  assert.equal(capturedAudits[0].action, "device-transfer.approve");
+  assert.match(capturedAudits[0].reason, /transfer .* from device .* to device/);
+  assert.equal(capturedAudits[0].metadata.transferRequestId, pendingTransfer._id);
+  assert.equal(capturedAudits[0].metadata.oldDeviceId, pendingTransfer.oldDeviceId);
+  assert.equal(capturedAudits[0].metadata.proposedDeviceId, pendingTransfer.proposedDeviceId);
+  assert.equal(capturedAudits[0].metadata.reviewedAt, pendingTransfer.reviewedAt.toISOString());
+  assert.equal(capturedSecurityEvents[0].actorUserId, founderId);
+  assert.match(capturedSecurityEvents[0].message, /approved.*device transfer/);
+});
+
+test("Founder can reject a transfer without a reason and preserves the original registration", async () => {
+  seedPendingTransfer();
+  const originalStatus = oldRegistration.status;
+  const { response, body } = await request(`/device-transfers/${pendingTransfer._id}/reject`, {
+    method: "POST", body: {}
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(body.success, true);
+  assert.equal(pendingTransfer.status, "rejected");
+  assert.equal(String(pendingTransfer.reviewedByAdminId), founderId);
+  assert.ok(pendingTransfer.reviewedAt instanceof Date);
+  assert.equal(pendingTransfer.reviewReason, null);
+  assert.equal(oldRegistration.status, originalStatus);
+  assert.equal(capturedAudits[0].action, "device-transfer.reject");
+  assert.match(capturedAudits[0].reason, /transfer .* from device .* to device/);
+  assert.equal(capturedAudits[0].metadata.proposedDeviceId, pendingTransfer.proposedDeviceId);
+  assert.equal(capturedSecurityEvents[0].eventType, "device_transfer_rejected");
+});
+
+test("Founder device-transfer mutations still require CSRF protection", async () => {
+  seedPendingTransfer();
+  const { response } = await request(`/device-transfers/${pendingTransfer._id}/approve`, {
+    method: "POST", body: {}, csrf: false
+  });
+  assert.equal(response.status, 403);
+  assert.equal(pendingTransfer.status, "pending");
+  assert.equal(capturedAudits.length, 0);
 });
 
 test("Founder can suspend and reactivate account access without changing membership", async () => {

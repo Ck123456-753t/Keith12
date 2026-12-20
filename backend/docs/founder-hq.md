@@ -10,6 +10,7 @@ Founder sessions use the `ptw_founder_session` HTTP-only cookie and a JWT issuer
 
 - `POST /api/founder/auth/login`; `GET /api/founder/auth/session`; `POST /api/founder/auth/logout`
 - `GET /api/founder/dashboard`
+- `GET /api/founder/device-transfers`; `POST /api/founder/device-transfers/:requestId/approve`; `POST /api/founder/device-transfers/:requestId/reject` (direct Founder review; each outcome is transactionally audited with Founder identity, timestamp, account, and device details; no review reason is required)
 - `GET /api/founder/security/sessions`
 - `GET /api/founder/users`; `GET /api/founder/users/:id`; `PATCH /api/founder/users/:id/status` (member suspend/reactivate; reason required; member sessions invalidated)
 - `GET /api/founder/minutes`; `GET /api/founder/minutes/:userId/history`; `POST /api/founder/minutes/:userId/adjust`
@@ -29,7 +30,7 @@ Founder account status and membership are separate. Suspend/reactivate actions c
 
 ## Current UI and known limitations
 
-Delivered UI views are overview, member directory/profile inspection with reasoned suspend/reactivate actions, Founder profile and picture management, transcription minute balances/adjustment, referral links/upline changes, a read-only wallet summary/history, cross-service job monitoring, activity/audit, and announcement archive/create. Dashboard metrics are derived from existing database records. Wallet monitoring does not expose mutation endpoints.
+Delivered UI views are overview, direct Founder device-transfer review with automatic audit logging, member directory/profile inspection with reasoned suspend/reactivate actions, Founder profile and picture management, transcription minute balances/adjustment, referral links/upline changes, a read-only wallet summary/history, cross-service job monitoring, activity/audit, and announcement archive/create. Dashboard metrics are derived from existing database records. Wallet monitoring does not expose mutation endpoints.
 
 The shared announcement model is used; future start dates activate using its existing `startsAt` field, but delivery/read receipts are not implemented. Existing activity sources do not provide one normalized event stream for every historical member/job action, so the activity feed combines the existing security event chain with Founder HQ audit events rather than claiming complete live activity. Job status fields are displayed as recorded by their service-specific models; Academic Writing currently uses applications and awarded job state, not a universal work-submission model. Private media signing/inspection, minute adjustment review UI, referral-history UI, analytics date-range/report export, PDF/CSV, uptime/backup monitor, personal notes, milestones, and admin-performance observation remain outstanding. No wallet data can be modified through Founder HQ.
 

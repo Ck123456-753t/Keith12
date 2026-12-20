@@ -30,12 +30,16 @@ const NotesTask = require("../models/NotesTask");
 const NotesSubmission = require("../models/NotesSubmission");
 const DataEntryOrder = require("../models/DataEntryOrder");
 const DataEntrySubmission = require("../models/DataEntrySubmission");
+const Device = require("../models/Device");
+const DeviceRegistration = require("../models/DeviceRegistration");
+const DeviceTransferRequest = require("../models/DeviceTransferRequest");
 const SecurityEvent = require("../models/SecurityEvent");
 const FounderAuditLog = require("../models/FounderAuditLog");
 const FounderSession = require("../models/FounderSession");
 const FounderReferralHistory = require("../models/FounderReferralHistory");
 const PlatformAnnouncement = require("../models/PlatformAnnouncement");
 const securityEventChain = require("../services/securityEventChainService");
+const { createAccountNotification } = require("../services/accountNotificationService");
 const { COOKIE_NAME, createRequireFounderAuth, csrfProtection } = require("../middleware/requireFounderAuth");
 const deviceAccessService = require("../services/deviceAccessService");
 
@@ -216,6 +220,179 @@ router.get("/auth/session", (req, res) => res.json({
 }));
 
 router.get("/profile", (req, res) => res.json({ success: true, profile: founderProfile(req.user) }));
+
+router.get("/device-transfers", async (_req, res) => {
+  try {
+    const requests = await DeviceTransferRequest.find({ status: "pending" })
+      .sort({ createdAt: 1 })
+      .limit(100)
+      .populate("userId", "firstName lastName username email status")
+      .populate("oldDeviceId", "status deviceLabel manufacturer deviceModel platform osVersion browser browserVersion deviceType registeredAt lastSeenAt lastKnownIp lastUserAgent")
+      .populate("proposedDeviceId", "status deviceLabel manufacturer deviceModel platform osVersion browser browserVersion deviceType registeredAt lastSeenAt lastKnownIp lastUserAgent")
+      .lean();
+    return res.json({ success: true, requests });
+  } catch (error) {
+    console.error("Founder device transfer lookup failed:", error.message);
+    return res.status(503).json({ success: false, message: "Device transfer requests are temporarily unavailable." });
+  }
+});
+
+router.post("/device-transfers/:requestId/:decision", csrfProtection, async (req, res) => {
+  if (!safeId(req.params.requestId)) {
+    return res.status(400).json({ success: false, message: "Invalid transfer request ID." });
+  }
+  const decision = req.params.decision;
+  if (!["approve", "reject"].includes(decision)) {
+    return res.status(404).json({ success: false, message: "Transfer review action not found." });
+  }
+
+  let session;
+  try {
+    session = await mongoose.startSession();
+    let reviewed;
+    await session.withTransaction(async () => {
+      const transfer = await DeviceTransferRequest.findById(req.params.requestId).session(session);
+      if (!transfer) {
+        const error = new Error("Transfer request was not found.");
+        error.statusCode = 404;
+        throw error;
+      }
+      if (transfer.status !== "pending") {
+        const error = new Error("This transfer request is no longer pending.");
+        error.statusCode = 409;
+        throw error;
+      }
+
+      const now = new Date();
+      const before = {
+        status: transfer.status,
+        userId: String(transfer.userId),
+        oldDeviceId: String(transfer.oldDeviceId),
+        proposedDeviceId: String(transfer.proposedDeviceId)
+      };
+
+      if (decision === "approve") {
+        const account = await User.findById(transfer.userId).select("_id status").session(session);
+        if (!account || account.status !== "active") {
+          const error = new Error("The account is missing or inactive.");
+          error.statusCode = 409;
+          throw error;
+        }
+        const oldRegistration = await DeviceRegistration.findById(transfer.oldRegistrationId).session(session);
+        const proposedDevice = await Device.findById(transfer.proposedDeviceId).session(session);
+        if (!oldRegistration || String(oldRegistration.userId) !== String(transfer.userId) || String(oldRegistration.deviceId) !== String(transfer.oldDeviceId)) {
+          const error = new Error("The original device registration no longer matches this request.");
+          error.statusCode = 409;
+          throw error;
+        }
+        if (!proposedDevice || proposedDevice.status !== "active") {
+          const error = new Error("The proposed browser is unavailable or banned.");
+          error.statusCode = 409;
+          throw error;
+        }
+
+        const activeRegistration = await DeviceRegistration.findOne({ userId: transfer.userId, status: "active" }).session(session);
+        if (activeRegistration) {
+          if (String(activeRegistration._id) !== String(oldRegistration._id) || oldRegistration.status !== "active") {
+            const error = new Error("The account's active device changed. Review the request again.");
+            error.statusCode = 409;
+            throw error;
+          }
+          const revokeResult = await DeviceRegistration.updateOne(
+            { _id: oldRegistration._id, userId: transfer.userId, deviceId: transfer.oldDeviceId, status: "active" },
+            { $set: { status: "revoked", revokedAt: now, revokedReason: "Device transfer approved by Founder.", reviewedByAdminId: req.user._id } },
+            { session }
+          );
+          if (revokeResult.modifiedCount !== 1) {
+            const error = new Error("The original device registration changed during review.");
+            error.statusCode = 409;
+            throw error;
+          }
+        } else if (oldRegistration.status !== "revoked") {
+          const error = new Error("The original registration is not in an expected state.");
+          error.statusCode = 409;
+          throw error;
+        }
+
+        const newRegistration = new DeviceRegistration({
+          userId: transfer.userId,
+          deviceId: transfer.proposedDeviceId,
+          status: "active",
+          registeredAt: now,
+          lastSeenAt: now,
+          reviewedByAdminId: req.user._id
+        });
+        await newRegistration.save({ session });
+        transfer.status = "approved";
+        transfer.approvedAt = now;
+        reviewed = { requestId: String(transfer._id), registrationId: String(newRegistration._id) };
+      } else {
+        transfer.status = "rejected";
+        transfer.rejectedAt = now;
+        reviewed = { requestId: String(transfer._id) };
+      }
+
+      transfer.reviewedByAdminId = req.user._id;
+      transfer.reviewedAt = now;
+      transfer.reviewReason = null;
+      await transfer.save({ session });
+
+      const action = decision === "approve" ? "device-transfer.approve" : "device-transfer.reject";
+      const after = { ...before, status: transfer.status };
+      await audit(req, {
+        action,
+        reason: `Founder ${decision === "approve" ? "approved" : "rejected"} transfer ${String(transfer._id)} from device ${String(transfer.oldDeviceId)} to device ${String(transfer.proposedDeviceId)}.`,
+        targetUserId: transfer.userId,
+        before,
+        after,
+        metadata: {
+          transferRequestId: String(transfer._id),
+          oldRegistrationId: String(transfer.oldRegistrationId),
+          oldDeviceId: String(transfer.oldDeviceId),
+          proposedDeviceId: String(transfer.proposedDeviceId),
+          reviewedAt: now.toISOString()
+        }
+      }, session);
+
+      await securityEventChain.recordSecurityEvent({
+        eventType: decision === "approve" ? "device_transfer_completed" : "device_transfer_rejected",
+        severity: "warning",
+        outcome: decision === "approve" ? "success" : "denied",
+        userId: transfer.userId,
+        actorUserId: req.user._id,
+        targetUserId: transfer.userId,
+        deviceId: transfer.proposedDeviceId,
+        ipAddress: req.ip || null,
+        userAgent: String(req.get("user-agent") || "").slice(0, 1000),
+        method: req.method,
+        path: String(req.originalUrl || req.path).slice(0, 500),
+        requestId: req.id || null,
+        message: `Founder ${decision === "approve" ? "approved" : "rejected"} device transfer ${String(transfer._id)} for account ${String(transfer.userId)} from device ${String(transfer.oldDeviceId)} to device ${String(transfer.proposedDeviceId)}.`
+      }, { session });
+
+      await createAccountNotification({
+        recipientId: transfer.userId,
+        type: "account_security",
+        title: `Device transfer ${decision === "approve" ? "approved" : "rejected"}`,
+        body: decision === "approve"
+          ? "A Founder approved the new browser for your account."
+          : "A Founder rejected the new browser access request. Your existing device registration was not replaced.",
+        category: "security",
+        url: "/dashboard/profile.html",
+        dedupeKey: `security:device-transfer:${transfer._id}:${decision === "approve" ? "approved" : "rejected"}`,
+        session
+      });
+      reviewed.reviewedAt = now;
+    });
+    return res.json({ success: true, message: `Device transfer ${decision === "approve" ? "approved" : "rejected"}.`, data: reviewed });
+  } catch (error) {
+    if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message });
+    console.error(`Founder device transfer ${decision} failed:`, error.message);
+    return res.status(503).json({ success: false, message: `Device transfer ${decision} could not be completed.` });
+  } finally {
+    if (session) await session.endSession().catch(error => console.error("Founder transfer session cleanup failed:", error.message));
+  }
+});
 
 router.patch("/profile", csrfProtection, async (req, res) => {
   const allowed = ["firstName", "lastName", "phone"];

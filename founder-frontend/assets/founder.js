@@ -4,7 +4,7 @@
   const $ = selector => document.querySelector(selector);
   const content = $("#content");
   const labels = {
-    overview: "Executive overview", members: "People & membership", minutes: "Minute intelligence",
+    overview: "Executive overview", deviceTransfers: "Device transfers", members: "People & membership", minutes: "Minute intelligence",
     referrals: "Referral network", wallets: "Financial observatory", jobs: "Global work monitor",
     activity: "Activity & audit", announcements: "Founder announcements", profile: "My profile"
   };
@@ -268,6 +268,46 @@
     };
   }
 
+  function transferDeviceLabel(device) {
+    if (!device) return "Device details unavailable";
+    return [device.deviceLabel, device.manufacturer, device.deviceModel, device.platform, device.browser]
+      .filter(Boolean).join(" · ") || "Unlabeled browser";
+  }
+
+  async function renderDeviceTransfers() {
+    const result = await api("/device-transfers");
+    const requests = Array.isArray(result.requests) ? result.requests : [];
+    const cards = requests.map(transfer => {
+      const user = transfer.userId || {};
+      const oldDevice = transfer.oldDeviceId || {};
+      const proposedDevice = transfer.proposedDeviceId || {};
+      return `<article class="announcement-card transfer-card">
+        <div class="panel-head"><div><h3>${esc(name(user))}</h3><small>${esc(user.email || user.username || "Account details unavailable")} · Requested ${date(transfer.firstRequestedAt || transfer.createdAt)}</small></div>${badge("pending")}</div>
+        <div class="transfer-details"><div><small>Current device</small><strong>${esc(transferDeviceLabel(oldDevice))}</strong><span>${esc(oldDevice.lastKnownIp || "IP unavailable")} · Last seen ${date(oldDevice.lastSeenAt)}</span></div><div><small>Proposed device</small><strong>${esc(transferDeviceLabel(proposedDevice))}</strong><span>${esc(transfer.requestIp || "IP unavailable")} · ${number(transfer.requestCount)} request(s)</span></div></div>
+        <div class="transfer-actions"><button class="button button-primary" type="button" data-transfer-action="approve" data-transfer-id="${esc(transfer._id)}">Approve</button><button class="button" type="button" data-transfer-action="reject" data-transfer-id="${esc(transfer._id)}">Reject</button></div>
+      </article>`;
+    }).join("");
+    content.innerHTML = `${pageHead("Device transfers", "Review pending browser/device transfer requests. Approve or reject directly; Founder identity, review time, account, and device details are recorded automatically.", `<button class="button" id="transferRefresh" type="button">Refresh</button>`)}
+      ${panel("Pending requests", cards || `<div class="empty-state">There are no pending device transfer requests.</div>`, `${number(requests.length)} pending`)}`;
+    $("#transferRefresh").onclick = () => render().catch(showError);
+    content.querySelectorAll("[data-transfer-action]").forEach(button => button.addEventListener("click", async () => {
+      if (button.disabled) return;
+      const { transferAction, transferId } = button.dataset;
+      button.disabled = true;
+      const sibling = button.parentElement.querySelector(`[data-transfer-action]:not([data-transfer-action="${transferAction}"])`);
+      if (sibling) sibling.disabled = true;
+      try {
+        await api(`/device-transfers/${encodeURIComponent(transferId)}/${transferAction}`, { method: "POST", body: {} });
+        toast(`Device transfer ${transferAction === "approve" ? "approved" : "rejected"}.`);
+        await renderDeviceTransfers();
+      } catch (error) {
+        toast(error.message);
+        button.disabled = false;
+        if (sibling) sibling.disabled = false;
+      }
+    }));
+  }
+
   async function renderJobs() {
     const params = new URLSearchParams({ page: state.jobsPage, limit: 20, service: state.jobsService, status: state.jobsStatus });
     const result = await api(`/jobs?${params}`);
@@ -418,7 +458,7 @@
 
   async function render() {
     content.innerHTML = `<div class="loading-state">Loading ${esc(labels[state.view] || "Founder HQ")}…</div>`;
-    const renderers = { overview: renderOverview, members: renderMembers, minutes: renderMinutes, referrals: renderReferrals, wallets: renderWallets, jobs: renderJobs, activity: renderActivity, announcements: renderAnnouncements, profile: renderProfile };
+    const renderers = { overview: renderOverview, deviceTransfers: renderDeviceTransfers, members: renderMembers, minutes: renderMinutes, referrals: renderReferrals, wallets: renderWallets, jobs: renderJobs, activity: renderActivity, announcements: renderAnnouncements, profile: renderProfile };
     await (renderers[state.view] || renderOverview)();
   }
 
