@@ -667,6 +667,17 @@ test("member messages notify all active Admin and Founder accounts", {
     );
   }
 
+  // The shared admin inbox is readable by active staff even when the
+  // conversation's two stored participants are the member and another admin.
+  const founderConversationId =
+    (await request("/api/notifications", founder)).body.notifications[0].conversationId;
+  const readSharedInbox = await request("/api/notifications/messages/read", founder, {
+    method: "PATCH",
+    body: JSON.stringify({ conversationId: founderConversationId })
+  });
+  assert.equal(readSharedInbox.response.status, 200);
+  assert.equal(readSharedInbox.body.success, true);
+
   const unrelatedInbox = await request("/api/notifications", unrelated);
   assert.equal(unrelatedInbox.response.status, 200);
   assert.equal(unrelatedInbox.body.notifications.length, 0);

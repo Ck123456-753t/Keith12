@@ -122,7 +122,15 @@ router.patch("/messages/read", requireAuth, async (req, res) => {
   const conversationId = req.body?.conversationId;
   if (!mongoose.isValidObjectId(conversationId)) return res.status(400).json({ success: false, message: "Invalid conversation ID." });
   try {
-    const conversation = await ChatConversation.findOne({ _id: conversationId, participantIds: req.user._id, active: true }).select("_id").lean();
+    const privileged = ["admin", "founder"].includes(req.user.role);
+    const conversation = await ChatConversation.findOne({
+      _id: conversationId,
+      active: true,
+      $or: [
+        { participantIds: req.user._id },
+        ...(privileged ? [{ kind: "admin" }] : [])
+      ]
+    }).select("_id").lean();
     if (!conversation) return res.status(404).json({ success: false, message: "Conversation not found." });
     const ids = await ChatMessage.find({ conversationId, senderId: { $ne: req.user._id } }).distinct("_id");
     const result = ids.length ? await Notification.updateMany({ recipientId: req.user._id, conversationId, messageId: { $in: ids }, messageReadAt: null }, { $set: { messageReadAt: new Date() } }) : { modifiedCount: 0 };
@@ -150,7 +158,15 @@ router.patch("/:id/read", requireAuth, async (req, res) => {
     if (!notification) return res.status(404).json({ success: false, message: "Notification not found." });
     const now = new Date();
     if (notification.type === "chat_message") {
-      const conversation = await ChatConversation.findOne({ _id: notification.conversationId, participantIds: req.user._id, active: true }).select("_id").lean();
+      const privileged = ["admin", "founder"].includes(req.user.role);
+      const conversation = await ChatConversation.findOne({
+        _id: notification.conversationId,
+        active: true,
+        $or: [
+          { participantIds: req.user._id },
+          ...(privileged ? [{ kind: "admin" }] : [])
+        ]
+      }).select("_id").lean();
       const message = conversation ? await ChatMessage.findOne({ _id: notification.messageId, conversationId: conversation._id, senderId: { $ne: req.user._id } }).select("_id").lean() : null;
       if (!message) return res.status(404).json({ success: false, message: "Notification not found." });
       await Notification.updateOne({ _id: notification._id, recipientId: req.user._id }, { $set: { messageReadAt: now } });
