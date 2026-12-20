@@ -2,7 +2,7 @@
 
 (() => {
   function loadPwaInstallPrompt() {
-    if (!window.location.pathname.startsWith("/dashboard/")) return;
+    if (!(window.location.pathname === "/dashboard" || window.location.pathname.startsWith("/dashboard/"))) return;
 
     if (!document.querySelector('link[rel="manifest"]')) {
       const manifest = document.createElement("link");
@@ -14,7 +14,7 @@
     const appendPromptScript = () => {
       if (document.querySelector('script[data-ptw-pwa-install-prompt]')) return;
       const script = document.createElement("script");
-      script.src = "/assets/js/pwa-install-prompt.js";
+      script.src = "/assets/js/pwa-install-prompt.js?v=20261221-3";
       script.defer = true;
       script.dataset.ptwPwaInstallPrompt = "true";
       document.head.appendChild(script);
@@ -25,7 +25,7 @@
     } else appendPromptScript();
   }
 
-  if (window.location.pathname.startsWith("/dashboard/")) {
+  if ((window.location.pathname === "/dashboard" || window.location.pathname.startsWith("/dashboard/"))) {
     window.addEventListener("beforeinstallprompt", event => {
       event.preventDefault();
       window.PTWDeferredInstallPrompt = event;

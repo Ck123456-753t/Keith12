@@ -1,267 +1,260 @@
 "use strict";
 
 (() => {
-  if (!window.location.pathname.startsWith("/dashboard/")) return;
+  const path = window.location.pathname;
+  if (path !== "/dashboard" && !path.startsWith("/dashboard/")) return;
   if (window.PTWInstallPromptInitialized) return;
   window.PTWInstallPromptInitialized = true;
+
   if (document.getElementById("ptw-pwa-install")) return;
 
-  const manifestLink = document.querySelector('link[rel="manifest"]');
-  if (!manifestLink) {
-    const link = document.createElement("link");
-    link.rel = "manifest";
-    link.href = "/manifest.webmanifest";
-    document.head.appendChild(link);
-  }
+  const installed = () =>
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.matchMedia("(display-mode: fullscreen)").matches ||
+    window.navigator.standalone === true;
 
   const style = document.createElement("style");
   style.textContent = `
     #ptw-pwa-install {
-      --ptw-pwa-bg: #0b1729;
-      --ptw-pwa-panel: #101f35;
-      --ptw-pwa-text: #f3f7fd;
-      --ptw-pwa-muted: #b0bfd3;
-      --ptw-pwa-line: rgba(148, 177, 212, .22);
-      --ptw-pwa-blue: #367cff;
       position: fixed;
-      z-index: 99990;
-      right: max(16px, env(safe-area-inset-right));
-      bottom: max(16px, env(safe-area-inset-bottom));
-      width: min(470px, calc(100vw - 32px));
-      max-height: min(82vh, 760px);
-      overflow: auto;
-      padding: clamp(17px, 3vw, 24px);
-      border: 1px solid var(--ptw-pwa-line);
-      border-radius: 22px;
-      color: var(--ptw-pwa-text);
-      background: linear-gradient(145deg, var(--ptw-pwa-panel), var(--ptw-pwa-bg));
-      box-shadow: 0 24px 70px rgba(0, 0, 0, .36);
-      font: 14px/1.55 Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      color-scheme: dark;
+      inset: 0;
+      z-index: 999999;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgba(3, 8, 20, .88);
+      backdrop-filter: blur(12px);
+      font-family: inherit;
     }
-    #ptw-pwa-install[hidden], #ptw-pwa-install [hidden] { display: none !important; }
-    #ptw-pwa-install .ptw-pwa-head { display: flex; align-items: flex-start; gap: 13px; }
-    #ptw-pwa-install .ptw-pwa-logo {
-      flex: 0 0 48px; width: 48px; height: 48px; object-fit: contain;
-      padding: 5px; border: 1px solid var(--ptw-pwa-line); border-radius: 15px;
-      background: rgba(255, 255, 255, .07);
+
+    #ptw-pwa-install[hidden] { display: none !important; }
+
+    .ptw-install-box {
+      width: min(100%, 360px);
+      padding: 30px 24px;
+      border-radius: 20px;
+      text-align: center;
+      color: #f8fafc;
+      background: #101827;
+      border: 1px solid #263449;
+      box-shadow: 0 24px 80px rgba(0,0,0,.45);
     }
-    #ptw-pwa-install .ptw-pwa-heading { flex: 1; min-width: 0; }
-    #ptw-pwa-install h2 { margin: 1px 0 3px; font-size: clamp(18px, 4vw, 21px); line-height: 1.25; letter-spacing: -.35px; }
-    #ptw-pwa-install .ptw-pwa-kicker { margin: 0; color: #8eb9ff; font-size: 11px; font-weight: 800; letter-spacing: .11em; text-transform: uppercase; }
-    #ptw-pwa-install .ptw-pwa-close {
-      display: grid; place-items: center; flex: 0 0 34px; width: 34px; height: 34px;
-      margin: -5px -5px 0 0; border: 1px solid var(--ptw-pwa-line); border-radius: 11px;
-      color: var(--ptw-pwa-muted); background: transparent; font-size: 20px; line-height: 1; cursor: pointer;
+
+    .ptw-install-icon {
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 17px;
+      color: #60a5fa;
     }
-    #ptw-pwa-install .ptw-pwa-close:hover { color: var(--ptw-pwa-text); background: rgba(255,255,255,.08); }
-    #ptw-pwa-install .ptw-pwa-copy { margin: 15px 0 14px; color: var(--ptw-pwa-muted); font-size: 13px; }
-    #ptw-pwa-install .ptw-pwa-copy strong { color: var(--ptw-pwa-text); }
-    #ptw-pwa-install .ptw-pwa-benefits { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-    #ptw-pwa-install .ptw-pwa-benefits li { display: flex; align-items: flex-start; gap: 9px; color: var(--ptw-pwa-text); font-size: 12.5px; }
-    #ptw-pwa-install .ptw-pwa-check { flex: 0 0 18px; color: #64d6a3; font-weight: 900; }
-    #ptw-pwa-install .ptw-pwa-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; }
-    #ptw-pwa-install .ptw-pwa-button {
-      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      min-height: 43px; padding: 10px 14px; border: 1px solid var(--ptw-pwa-line);
-      border-radius: 12px; color: var(--ptw-pwa-text); background: rgba(255,255,255,.055);
-      font: inherit; font-size: 12px; font-weight: 800; cursor: pointer;
+
+    .ptw-install-brand {
+      margin: 0 0 9px;
+      font-size: 19px;
+      font-weight: 800;
     }
-    #ptw-pwa-install .ptw-pwa-button:hover { filter: brightness(1.12); }
-    #ptw-pwa-install .ptw-pwa-button-primary { flex: 1 1 190px; border-color: var(--ptw-pwa-blue); background: var(--ptw-pwa-blue); color: #fff; }
-    #ptw-pwa-install .ptw-pwa-button-help { flex: 1 1 125px; }
-    #ptw-pwa-install .ptw-pwa-instructions { margin-top: 14px; padding: 13px; border: 1px solid var(--ptw-pwa-line); border-radius: 14px; background: rgba(255,255,255,.045); }
-    #ptw-pwa-install .ptw-pwa-instructions h3 { margin: 0 0 6px; font-size: 13px; }
-    #ptw-pwa-install .ptw-pwa-instructions p { margin: 0; color: var(--ptw-pwa-muted); font-size: 12px; }
-    #ptw-pwa-install .ptw-pwa-footnote { margin: 12px 0 0; color: var(--ptw-pwa-muted); font-size: 11px; }
-    #ptw-pwa-install :focus-visible { outline: 2px solid #8abaff; outline-offset: 3px; }
-    html[data-chat-theme="light"] #ptw-pwa-install,
-    body[data-chat-theme="light"] #ptw-pwa-install {
-      --ptw-pwa-bg: #f6f9ff; --ptw-pwa-panel: #fff; --ptw-pwa-text: #17243a;
-      --ptw-pwa-muted: #53647c; --ptw-pwa-line: rgba(57, 83, 119, .2); color-scheme: light;
-      box-shadow: 0 24px 70px rgba(22, 39, 67, .2);
+
+    .ptw-install-heading {
+      margin: 0 0 12px;
+      color: #60a5fa;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
     }
-    @media (max-width: 520px) {
-      #ptw-pwa-install { right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); width: calc(100vw - 20px); max-height: min(86vh, 760px); border-radius: 19px; }
-      #ptw-pwa-install .ptw-pwa-actions { display: grid; grid-template-columns: 1fr 1fr; }
-      #ptw-pwa-install .ptw-pwa-button-primary, #ptw-pwa-install .ptw-pwa-button-help { min-width: 0; }
+
+    .ptw-install-message {
+      margin: 0 0 9px;
+      font-size: 16px;
+      font-weight: 700;
     }
+
+    .ptw-install-copy {
+      margin: 0 0 23px;
+      color: #aab6c7;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .ptw-install-button {
+      width: 100%;
+      min-height: 46px;
+      border: 0;
+      border-radius: 10px;
+      color: #fff;
+      background: #2563eb;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .ptw-install-button:disabled {
+      opacity: .65;
+      cursor: wait;
+    }
+
+    .ptw-install-fallback {
+      margin: 14px 0 0;
+      color: #cbd5e1;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
     @media (prefers-color-scheme: light) {
-      #ptw-pwa-install { --ptw-pwa-bg: #f6f9ff; --ptw-pwa-panel: #fff; --ptw-pwa-text: #17243a; --ptw-pwa-muted: #53647c; --ptw-pwa-line: rgba(57, 83, 119, .2); color-scheme: light; }
-      html[data-chat-theme="dark"] #ptw-pwa-install, body[data-chat-theme="dark"] #ptw-pwa-install { --ptw-pwa-bg: #0b1729; --ptw-pwa-panel: #101f35; --ptw-pwa-text: #f3f7fd; --ptw-pwa-muted: #b0bfd3; --ptw-pwa-line: rgba(148, 177, 212, .22); color-scheme: dark; }
-    }
-    @media (prefers-reduced-motion: no-preference) {
-      #ptw-pwa-install { animation: ptw-pwa-enter .24s ease-out both; }
-      @keyframes ptw-pwa-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+      .ptw-install-box {
+        color: #111827;
+        background: #fff;
+        border-color: #e2e8f0;
+      }
+      .ptw-install-copy,
+      .ptw-install-fallback { color: #64748b; }
     }
   `;
   document.head.appendChild(style);
 
-  const card = document.createElement("aside");
+  const card = document.createElement("section");
   card.id = "ptw-pwa-install";
-  card.setAttribute("aria-labelledby", "ptw-pwa-title");
-  card.setAttribute("aria-describedby", "ptw-pwa-copy");
-  card.setAttribute("aria-live", "polite");
+  card.setAttribute("role", "dialog");
+  card.setAttribute("aria-modal", "true");
+  card.setAttribute("aria-labelledby", "ptw-install-brand");
+
   card.innerHTML = `
-    <div class="ptw-pwa-head">
-      <img class="ptw-pwa-logo" src="/assets/primetask-logo.svg" alt="PrimeTask Workspace logo" width="48" height="48">
-      <div class="ptw-pwa-heading">
-        <p class="ptw-pwa-kicker">PrimeTask Workspace</p>
-        <h2 id="ptw-pwa-title">Install PrimeTask Workspace</h2>
-      </div>
-      <button class="ptw-pwa-close" type="button" aria-label="Dismiss installation prompt">×</button>
+    <div class="ptw-install-box">
+      <svg class="ptw-install-icon" viewBox="0 0 48 48"
+           fill="none" stroke="currentColor" stroke-width="2.5"
+           stroke-linecap="round" stroke-linejoin="round"
+           aria-hidden="true">
+        <rect x="10" y="3" width="28" height="42" rx="5"/>
+        <path d="M19 9h10M21 38h6"/>
+      </svg>
+
+      <h2 class="ptw-install-brand" id="ptw-install-brand">
+        PrimeTask Workspace
+      </h2>
+
+      <p class="ptw-install-heading">INSTALLATION REQUIRED</p>
+
+      <p class="ptw-install-message">
+        Kindly install to proceed
+      </p>
+
+      <p class="ptw-install-copy">
+        Install PrimeTask Workspace on your device to continue.
+      </p>
+
+      <button class="ptw-install-button" type="button">
+        Install Now
+      </button>
+
+      <p class="ptw-install-fallback" hidden></p>
     </div>
-    <p class="ptw-pwa-copy" id="ptw-pwa-copy"><strong>Installing PrimeTask Workspace is mandatory for all members.</strong> You can continue accessing your dashboard in the browser, but whenever the platform detects that it is not running as an installed PWA, this installation prompt will appear.</p>
-    <ul class="ptw-pwa-benefits" aria-label="Benefits of installing PrimeTask Workspace">
-      <li><span class="ptw-pwa-check" aria-hidden="true">✓</span><span>Real-time job and assignment notifications.</span></li>
-      <li><span class="ptw-pwa-check" aria-hidden="true">✓</span><span>Wallet and payment alerts.</span></li>
-      <li><span class="ptw-pwa-check" aria-hidden="true">✓</span><span>New messages and announcements.</span></li>
-      <li><span class="ptw-pwa-check" aria-hidden="true">✓</span><span>Account security notifications.</span></li>
-      <li><span class="ptw-pwa-check" aria-hidden="true">✓</span><span>Faster access from your device.</span></li>
-    </ul>
-    <div class="ptw-pwa-actions">
-      <button class="ptw-pwa-button ptw-pwa-button-primary" type="button" data-ptw-pwa-install>Install PrimeTask</button>
-      <button class="ptw-pwa-button ptw-pwa-button-help" type="button" aria-expanded="false" aria-controls="ptw-pwa-instructions">How to Install</button>
-    </div>
-    <section class="ptw-pwa-instructions" id="ptw-pwa-instructions" aria-live="polite" hidden>
-      <h3 data-ptw-pwa-instructions-title>How to install</h3>
-      <p data-ptw-pwa-instructions-copy></p>
-    </section>
-    <p class="ptw-pwa-footnote">The dashboard remains available in your browser. This reminder can appear again until PrimeTask is running as an installed app.</p>
   `;
 
   document.body.appendChild(card);
 
-  const installButton = card.querySelector("[data-ptw-pwa-install]");
-  const helpButton = card.querySelector("[aria-controls='ptw-pwa-instructions']");
-  const instructions = card.querySelector("#ptw-pwa-instructions");
-  const instructionsTitle = card.querySelector("[data-ptw-pwa-instructions-title]");
-  const instructionsCopy = card.querySelector("[data-ptw-pwa-instructions-copy]");
-  let deferredInstallPrompt = window.PTWDeferredInstallPrompt || null;
+  const button = card.querySelector(".ptw-install-button");
+  const fallback = card.querySelector(".ptw-install-fallback");
+  const app = document.querySelector(".app");
 
-  function isInstalled() {
-    return window.matchMedia?.("(display-mode: standalone)")?.matches ||
-      window.matchMedia?.("(display-mode: fullscreen)")?.matches ||
-      window.navigator.standalone === true;
-  }
+  let deferredPrompt = window.PTWDeferredInstallPrompt || null;
+  const oldHtmlOverflow = document.documentElement.style.overflow;
+  const oldBodyOverflow = document.body.style.overflow;
 
-  function hidePrompt() {
+  function unlock() {
     card.hidden = true;
+    if (app) app.inert = false;
+    document.documentElement.style.overflow = oldHtmlOverflow;
+    document.body.style.overflow = oldBodyOverflow;
   }
 
-  function platformInstructions() {
-    const ua = navigator.userAgent || "";
-    const isIOS = /iPad|iPhone|iPod/.test(ua) ||
-      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    const isAndroid = /Android/i.test(ua);
-    const isEdge = /Edg\//i.test(ua);
-    const isChrome = /Chrome\//i.test(ua) && !isEdge && !/OPR\//i.test(ua);
-    const isSafari = /Safari\//i.test(ua) && !/Chrome\//i.test(ua) && !isEdge;
-
-    if (isIOS) {
-      return {
-        title: "Install on iPhone or iPad",
-        body: "Open this page in Safari, tap the Share button, choose “Add to Home Screen,” then tap “Add.” Browser installation prompts are not available on iOS."
-      };
-    }
-    if (isAndroid) {
-      if (/Firefox|Fennec/i.test(ua)) {
-        return {
-          title: "Install on Android",
-          body: "This browser may not offer PWA installation. Open PrimeTask in Chrome, tap ⋮, choose “Install app” or “Add to Home screen,” then confirm."
-        };
-      }
-      return {
-        title: "Install on Android",
-        body: "In Chrome, tap the ⋮ menu and choose “Install app” or “Add to Home screen.” Confirm the install prompt."
-      };
-    }
-    if (isEdge) {
-      return {
-        title: "Install in Microsoft Edge",
-        body: "Select the app icon in the address bar, or open Settings and more (⋯) → Apps → Install this site as an app."
-      };
-    }
-    if (isChrome) {
-      return {
-        title: "Install in Google Chrome",
-        body: "Select the install icon at the right of the address bar, or open ⋮ → Cast, save, and share → Install page as app."
-      };
-    }
-    if (isSafari) {
-      return {
-        title: "Install in Safari on Mac",
-        body: "From the menu bar, choose File → Add to Dock. If that option is unavailable, use a supported browser such as Chrome or Edge."
-      };
-    }
-    return {
-      title: "Install from your browser",
-      body: "Open your browser’s menu and look for “Install app,” “Install this site as an app,” or “Add to Home Screen.” Use the Install PrimeTask button when your browser offers native installation."
-    };
+  function lock() {
+    card.hidden = false;
+    if (app) app.inert = true;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    button.focus();
   }
 
-  function showInstructions() {
-    const content = platformInstructions();
-    instructionsTitle.textContent = content.title;
-    instructionsCopy.textContent = content.body;
-    instructions.hidden = false;
-    helpButton.setAttribute("aria-expanded", "true");
+  function platformHelp() {
+    const ua = navigator.userAgent;
+
+    if (/iPhone|iPad|iPod/i.test(ua)) {
+      return "Open Safari's Share menu and select Add to Home Screen.";
+    }
+
+    if (/Edg/i.test(ua)) {
+      return "Open the browser menu and select Apps, then Install this site as an app.";
+    }
+
+    return "Open Chrome's menu and select Install app.";
   }
 
-  function onInstallReady(event) {
+  window.addEventListener("beforeinstallprompt", event => {
     event.preventDefault();
-    deferredInstallPrompt = event;
-    installButton.disabled = false;
-  }
+    deferredPrompt = event;
+    fallback.hidden = true;
+  });
 
-  window.addEventListener("beforeinstallprompt", onInstallReady);
   window.addEventListener("ptw:pwa-install-ready", () => {
-    if (window.PTWDeferredInstallPrompt) {
-      onInstallReady(window.PTWDeferredInstallPrompt);
-      window.PTWDeferredInstallPrompt = null;
-    }
-  });
-  window.addEventListener("appinstalled", hidePrompt);
-
-  window.matchMedia?.("(display-mode: standalone)")?.addEventListener?.("change", event => {
-    if (event.matches) hidePrompt();
+    deferredPrompt = window.PTWDeferredInstallPrompt || deferredPrompt;
+    window.PTWDeferredInstallPrompt = null;
   });
 
-  card.querySelector(".ptw-pwa-close").addEventListener("click", hidePrompt);
+  window.addEventListener("appinstalled", unlock);
 
-  helpButton.addEventListener("click", () => {
-    const opening = instructions.hidden;
-    if (opening) showInstructions();
-    else instructions.hidden = true;
-    helpButton.setAttribute("aria-expanded", String(opening));
-  });
+  window.matchMedia("(display-mode: standalone)")
+    .addEventListener("change", event => {
+      if (event.matches) unlock();
+    });
 
-  installButton.addEventListener("click", async () => {
-    if (!deferredInstallPrompt) {
-      showInstructions();
+  button.addEventListener("click", async () => {
+    if (!deferredPrompt) {
+      fallback.textContent = platformHelp();
+      fallback.hidden = false;
       return;
     }
 
-    const promptEvent = deferredInstallPrompt;
-    deferredInstallPrompt = null;
-    installButton.disabled = true;
+    const promptEvent = deferredPrompt;
+    deferredPrompt = null;
+    button.disabled = true;
+
     try {
       await promptEvent.prompt();
       const choice = await promptEvent.userChoice;
-      if (choice?.outcome === "accepted") hidePrompt();
+
+      if (choice?.outcome === "dismissed") {
+        deferredPrompt = null;
+      }
     } catch (error) {
-      console.warn("PrimeTask PWA install prompt could not be shown:", error.message);
-      showInstructions();
+      console.warn("PWA installation failed:", error);
+      fallback.textContent = platformHelp();
+      fallback.hidden = false;
     } finally {
-      installButton.disabled = false;
+      button.disabled = false;
     }
   });
 
-  if (isInstalled()) hidePrompt();
+  document.addEventListener("keydown", event => {
+    if (card.hidden) return;
+
+    if (event.key === "Escape" || event.key === "Tab") {
+      event.preventDefault();
+      button.focus();
+    }
+  }, true);
+
+  document.addEventListener("focusin", event => {
+    if (!card.hidden && !card.contains(event.target)) {
+      button.focus();
+    }
+  }, true);
+
+  if (installed()) {
+    unlock();
+  } else {
+    lock();
+  }
 
   if ("serviceWorker" in navigator && window.isSecureContext) {
-    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(error => {
-      console.warn("PrimeTask PWA installation support is unavailable:", error.message);
-    });
+    navigator.serviceWorker.register("/sw.js", { scope: "/" })
+      .catch(error => console.warn("Service worker registration failed:", error));
   }
 })();

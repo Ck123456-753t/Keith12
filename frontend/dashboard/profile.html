@@ -362,7 +362,6 @@ function renderProfile(user) {
     : "No sponsor assigned");
   addField("Selected service", displayService(user.selectedService));
   addField("Account status", user.status || "Unknown");
-  addField("Account role", user.role || "Member");
   addField("Date joined", formatDate(user.createdAt));
   addField("Display currency", "USD");
 }
@@ -480,32 +479,103 @@ pictureForm.addEventListener("submit", async event => {
   uploadPictureButton.disabled = true;
   choosePictureButton.disabled = true;
   removePictureButton.disabled = true;
-  setPictureStatus("Uploading picture...");
+  setPictureStatus("Authorizing secure image upload...");
 
   try {
-    const body = new FormData();
-    body.append("picture", selectedPicture);
+    // Stage 1: Request a server-generated Cloudinary signature.
+    const signatureResponse = await fetch(
+      apiRoot() + "/profile/picture/signature",
+      {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          size: selectedPicture.size,
+          type: selectedPicture.type,
+          originalName: selectedPicture.name
+        })
+      }
+    );
 
-    const response = await fetch(apiRoot() + "/profile/picture", {
-      method: "POST",
-      credentials: "include",
-      body
+    const signatureResult = await signatureResponse.json().catch(() => ({}));
+
+    if (!signatureResponse.ok || !signatureResult.success) {
+      throw new Error(
+        signatureResult.message || "Could not authorize image upload."
+      );
+    }
+
+    const { cloudName, apiKey, signature, params } = signatureResult;
+
+    if (!cloudName || !apiKey || !signature || !params?.public_id ||
+        !params?.timestamp) {
+      throw new Error("The server returned an invalid upload authorization.");
+    }
+
+    // Stage 2: Upload directly to Cloudinary.
+    setPictureStatus("Uploading picture securely...");
+
+    const uploadBody = new FormData();
+    uploadBody.append("file", selectedPicture);
+    uploadBody.append("api_key", apiKey);
+    uploadBody.append("signature", signature);
+
+    Object.entries(params).forEach(([key, value]) => {
+      uploadBody.append(key, String(value));
     });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error(result.message || result.error || "Picture upload failed.");
+
+    const cloudinaryResponse = await fetch(
+      `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`,
+      {
+        method: "POST",
+        body: uploadBody
+      }
+    );
+
+    const cloudinaryResult = await cloudinaryResponse.json().catch(() => ({}));
+
+    if (!cloudinaryResponse.ok || !cloudinaryResult.public_id) {
+      throw new Error(
+        cloudinaryResult.error?.message || "Cloudinary image upload failed."
+      );
     }
 
-    currentUser = result.user || result.data || currentUser || {};
-    if (result.profilePictureUrl) {
-      currentUser.profilePictureUrl = result.profilePictureUrl;
+    // Stage 3: Backend verifies the uploaded asset and saves the profile.
+    setPictureStatus("Verifying and saving profile picture...");
+
+    const completeResponse = await fetch(
+      apiRoot() + "/profile/picture/complete",
+      {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          publicId: cloudinaryResult.public_id
+        })
+      }
+    );
+
+    const completeResult = await completeResponse.json().catch(() => ({}));
+
+    if (!completeResponse.ok || !completeResult.success) {
+      throw new Error(
+        completeResult.message || "Could not verify and save the picture."
+      );
     }
+
+    currentUser = currentUser || {};
+    currentUser.profilePictureUrl = completeResult.profilePictureUrl;
+
     renderPicture(currentUser);
     selectedPicture = null;
     pictureFile.value = "";
-    setPictureStatus(result.message || "Profile picture updated.", "success");
+    setPictureStatus(
+      completeResult.message || "Profile picture updated.",
+      "success"
+    );
+
   } catch (error) {
-    setPictureStatus(error.message || "Upload failed.", "error");
+    setPictureStatus(error.message || "Picture upload failed.", "error");
   } finally {
     pictureBusy = false;
     choosePictureButton.disabled = false;

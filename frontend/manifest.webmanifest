@@ -3,7 +3,7 @@
   "name": "PrimeTask Workspace",
   "short_name": "PrimeTask",
   "description": "PrimeTask Workspace - Work, Earn & Grow",
-  "start_url": "/",
+  "start_url": "/dashboard/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#050b18",
@@ -28,5 +28,8 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "display_override": [
+    "standalone"
   ]
 }
