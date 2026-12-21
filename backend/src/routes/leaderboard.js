@@ -27,6 +27,7 @@ const {
   orderEntries,
   completedWithdrawalCents,
   parseUsdCents,
+  topEntriesByPoints,
   toPublicEntry
 } = require("../services/leaderboardService");
 
@@ -514,11 +515,8 @@ memberRouter.get("/", require("../middleware/requireAuth"), async (req, res) => 
   try {
     const config = await getConfig();
     if (!config.enabled || !config.published) return res.json({ success: true, published: false, entries: [], me: null });
-    const entries = await buildEntries({ includeHidden: false });
-    const search = clean(req.query.q, 120).toLocaleLowerCase();
-    const visibleEntries = search ? entries.filter(entry => entry.fullName.toLocaleLowerCase().includes(search)) : entries;
-    const { page, limit, skip } = pageParams(req.query);
-    const publicRows = visibleEntries.map(entry => ({
+    const entries = topEntriesByPoints(await buildEntries({ includeHidden: false }), 3);
+    const publicRows = entries.map(entry => ({
       ...toPublicEntry(entry, entry.position),
       profilePictureUrl: entry.profilePictureUrl ? `/api/leaderboard/avatar/${avatarTokenFor(entry.memberId)}` : null
     }));
@@ -528,7 +526,7 @@ memberRouter.get("/", require("../middleware/requireAuth"), async (req, res) => 
       ...toPublicEntry(self, self.position),
       profilePictureUrl: self.profilePictureUrl ? `/api/leaderboard/avatar/${avatarTokenFor(self.memberId)}` : null
     } : null;
-    return res.json({ success: true, published: true, entries: publicRows.slice(skip, skip + limit), me, pagination: { page, limit, total: publicRows.length, pages: Math.ceil(publicRows.length / limit) } });
+    return res.json({ success: true, published: true, entries: publicRows, me, pagination: { page: 1, limit: 3, total: publicRows.length, pages: 1 } });
   } catch (error) {
     console.error("Member leaderboard read failed:", error.message);
     return res.status(503).json({ success: false, message: "Leaderboard data is temporarily unavailable." });

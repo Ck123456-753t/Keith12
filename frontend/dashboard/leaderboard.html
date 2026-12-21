@@ -16,18 +16,15 @@
 <body>
   <main class="shell">
     <header class="top"><a class="brand" href="/dashboard"><span class="mark">P</span><span>PRIMETASK WORKSPACE</span></a><a class="back" href="/dashboard">← Dashboard</a></header>
-    <section class="hero"><div class="eyebrow">Member community</div><h1>Leaderboard</h1><p>See the published member rankings and the points calculated from available wallet balances. Withdrawals are shown separately.</p></section>
+    <section class="hero"><div class="eyebrow">Member community</div><h1>Top 3 leaderboard</h1><p>Meet the three members with the highest points, calculated from available wallet balances. Withdrawals are shown separately and do not affect ranking.</p></section>
     <div id="myPosition" class="self" hidden></div>
-    <form class="search" id="searchForm"><input id="searchInput" type="search" placeholder="Search members by name" aria-label="Search members by name"><button type="submit">Search</button></form>
     <p id="status" class="status" aria-live="polite">Loading leaderboard…</p>
     <section id="entries" class="grid" aria-live="polite"></section>
-    <nav id="paging" class="paging" aria-label="Leaderboard pages" hidden><button id="previous" type="button">Previous</button><span id="pageLabel" class="status"></span><button id="next" type="button">Next</button></nav>
   </main>
   <script src="/assets/js/config.js"></script>
   <script>
     "use strict";
     const API = (window.PTW_API_BASE || "/api").replace(/\/+$/, "");
-    const state = { page: 1, query: "", pages: 1 };
     const $ = id => document.getElementById(id);
     const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
     const points = value => `${new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(Number(value) || 0)} points`;
@@ -43,20 +40,14 @@
     async function load(){
       $("status").textContent="Loading leaderboard…"; $("entries").replaceChildren();
       try{
-        const params=new URLSearchParams({page:state.page,limit:20});if(state.query)params.set("q",state.query);
-        const response=await fetch(`${API}/leaderboard?${params}`,{credentials:"include",headers:{Accept:"application/json"}});
+        const response=await fetch(`${API}/leaderboard`,{credentials:"include",headers:{Accept:"application/json"}});
         const result=await response.json().catch(()=>({}));if(!response.ok||!result.success)throw new Error(result.message||"Leaderboard could not be loaded.");
-        if(!result.published){$("status").textContent="The Founder has not published the leaderboard yet.";$("paging").hidden=true;$("myPosition").hidden=true;return;}
+        if(!result.published){$("status").textContent="The Founder has not published the leaderboard yet.";$("myPosition").hidden=true;return;}
         const rows=result.entries||[];$("entries").innerHTML=rows.map(renderEntry).join("");
-        $("status").textContent=rows.length?`${result.pagination.total} published members`:"No published members match your search.";
-        const page=result.pagination||{page:1,pages:1,total:rows.length};state.pages=page.pages||1;
-        $("paging").hidden=state.pages<=1;$("previous").disabled=state.page<=1;$("next").disabled=state.page>=state.pages;$("pageLabel").textContent=`Page ${state.page} of ${state.pages}`;
+        $("status").textContent=rows.length?`Showing the top ${rows.length} members by available-balance points.`:"No members are currently ranked.";
         const me=result.me; if(me){$("myPosition").hidden=false;$("myPosition").innerHTML=`Your position: <strong>#${me.position} · ${esc(me.fullName)} · ${points(me.totalPoints)}</strong>`;}else $("myPosition").hidden=true;
-      }catch(error){$("status").textContent=error.message;$("entries").innerHTML=`<div class="empty">${esc(error.message)}<br><a href="/dashboard">Return to dashboard</a></div>`;$("paging").hidden=true;}
+      }catch(error){$("status").textContent=error.message;$("entries").innerHTML=`<div class="empty">${esc(error.message)}<br><a href="/dashboard">Return to dashboard</a></div>`;}
     }
-    $("searchForm").addEventListener("submit",event=>{event.preventDefault();state.query=$("searchInput").value.trim();state.page=1;load();});
-    $("previous").addEventListener("click",()=>{if(state.page>1){state.page--;load();}});
-    $("next").addEventListener("click",()=>{if(state.page<state.pages){state.page++;load();}});
     getTheme();load();
   </script>
 </body>

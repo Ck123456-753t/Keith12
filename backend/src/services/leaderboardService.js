@@ -100,6 +100,14 @@ function orderEntries(entries) {
   return ordered;
 }
 
+function topEntriesByPoints(entries, limit = 3) {
+  const safeLimit = Number.isSafeInteger(limit) && limit > 0 ? limit : 3;
+  return [...entries]
+    .sort((a, b) => b.totalPoints - a.totalPoints || a.fullName.localeCompare(b.fullName))
+    .slice(0, safeLimit)
+    .map((entry, index) => ({ ...entry, position: index + 1 }));
+}
+
 function errorWithCode(code, message, statusCode) {
   const error = new Error(message);
   error.code = code;
@@ -256,5 +264,6 @@ module.exports = {
   completedWithdrawalCents,
   orderEntries,
   parseUsdCents,
+  topEntriesByPoints,
   toPublicEntry
 };

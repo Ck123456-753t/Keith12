@@ -11,6 +11,7 @@ const {
   completedWithdrawalCents,
   orderEntries,
   parseUsdCents,
+  topEntriesByPoints,
   toPublicEntry
 } = require("../src/services/leaderboardService");
 const WalletTransaction = require("../src/models/WalletTransaction");
@@ -103,6 +104,20 @@ test("manual ranking positions and featured members affect ordering", () => {
     { fullName: "Manual last", totalPoints: 1, featured: false, manualRank: 99 }
   ]);
   assert.deepEqual(outOfRange.map(entry => entry.fullName), ["Auto", "Manual last"]);
+});
+
+test("public top-three ranking uses points only and ignores Founder featured/manual ordering", () => {
+  const ranked = topEntriesByPoints([
+    { memberId: "featured-low", fullName: "Featured Low", totalPoints: 50, featured: true, manualRank: 1 },
+    { memberId: "high-a", fullName: "High A", totalPoints: 900, featured: false, manualRank: null },
+    { memberId: "high-b", fullName: "High B", totalPoints: 800, featured: false, manualRank: null },
+    { memberId: "high-c", fullName: "High C", totalPoints: 700, featured: false, manualRank: null },
+    { memberId: "low", fullName: "Low", totalPoints: 10, featured: false, manualRank: null }
+  ]);
+  assert.deepEqual(ranked.map(entry => [entry.memberId, entry.position]), [
+    ["high-a", 1], ["high-b", 2], ["high-c", 3]
+  ]);
+  assert.equal(topEntriesByPoints(ranked, 2).length, 2);
 });
 
 test("wallet adjustment validates Founder operation inputs and refuses missing reason", async () => {
