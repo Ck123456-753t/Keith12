@@ -26,6 +26,13 @@ const schema = new mongoose.Schema({
   },
   reference: { type: String, required: true, unique: true },
   description: { type: String, trim: true, maxlength: 500, default: '' },
+  createdByFounderId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: undefined, immutable: true },
+  idempotencyKey: { type: String, trim: true, minlength: 8, maxlength: 100, default: undefined, immutable: true },
+  walletCategory: { type: String, enum: ['transcription'], default: undefined, immutable: true },
+  adjustmentDirection: { type: String, enum: ['credit', 'debit'], default: undefined, immutable: true },
+  adjustmentBeforeCents: { type: Number, min: 0, validate: Number.isSafeInteger, default: undefined, immutable: true },
+  adjustmentAfterCents: { type: Number, min: 0, validate: Number.isSafeInteger, default: undefined, immutable: true },
+  adjustmentReason: { type: String, trim: true, maxlength: 500, default: undefined, immutable: true },
   transcriptionSubmissionId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'TranscriptionSubmission'
@@ -45,6 +52,10 @@ schema.index(
   { unique: true, partialFilterExpression: { transcriptionWithdrawalId: { $type: 'objectId' } } }
 );
 schema.index({ userId: 1, createdAt: -1 });
+schema.index(
+  { createdByFounderId: 1, idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { createdByFounderId: { $type: 'objectId' }, idempotencyKey: { $type: 'string' } }, name: 'unique_founder_transcription_adjustment_idempotency' }
+);
 
 module.exports = mongoose.models.TranscriptionWalletTransaction ||
   mongoose.model('TranscriptionWalletTransaction', schema);

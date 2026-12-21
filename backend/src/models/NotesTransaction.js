@@ -32,6 +32,15 @@ const schema = new mongoose.Schema({
     required: true,
     immutable: true
   },
+  status: { type: String, enum: ["completed"], default: undefined, immutable: true },
+  currency: { type: String, enum: ["USD"], default: "USD", immutable: true },
+  createdByFounderId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: undefined, immutable: true },
+  idempotencyKey: { type: String, trim: true, minlength: 8, maxlength: 100, default: undefined, immutable: true },
+  walletCategory: { type: String, enum: ["noteTaking"], default: undefined, immutable: true },
+  adjustmentDirection: { type: String, enum: ["credit", "debit"], default: undefined, immutable: true },
+  adjustmentBeforeCents: { type: Number, min: 0, validate: Number.isSafeInteger, default: undefined, immutable: true },
+  adjustmentAfterCents: { type: Number, min: 0, validate: Number.isSafeInteger, default: undefined, immutable: true },
+  adjustmentReason: { type: String, trim: true, maxlength: 500, default: undefined, immutable: true },
   amountCents: {
     type: Number,
     required: true,
@@ -67,6 +76,10 @@ const schema = new mongoose.Schema({
 });
 
 schema.index({ userId: 1, createdAt: -1 });
+schema.index(
+  { createdByFounderId: 1, idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { createdByFounderId: { $type: "objectId" }, idempotencyKey: { $type: "string" } }, name: "unique_founder_notes_adjustment_idempotency" }
+);
 
 module.exports = mongoose.models.NotesTransaction ||
   mongoose.model("NotesTransaction", schema);

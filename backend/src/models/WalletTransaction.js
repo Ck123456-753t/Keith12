@@ -29,45 +29,65 @@ const walletTransactionSchema = new mongoose.Schema(
       default: undefined
     },
 
+    createdByFounderId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: undefined,
+      immutable: true
+    },
+
     idempotencyKey: {
       type: String,
       trim: true,
       minlength: 8,
       maxlength: 100,
-      default: undefined
+      default: undefined,
+      immutable: true
     },
 
     adjustmentField: {
       type: String,
       enum: ["availableBalance", "totalEarnings"],
-      default: undefined
+      default: undefined,
+      immutable: true
     },
 
     adjustmentDirection: {
       type: String,
       enum: ["credit", "debit"],
-      default: undefined
+      default: undefined,
+      immutable: true
     },
 
     adjustmentReason: {
       type: String,
       trim: true,
       maxlength: 500,
-      default: undefined
+      default: undefined,
+      immutable: true
+    },
+
+    walletCategory: {
+      type: String,
+      enum: ["main", "transcription", "noteTaking"],
+      default: undefined,
+      immutable: true
     },
 
     adjustmentBeforeCents: {
       type: Number,
       min: 0,
       validate: Number.isSafeInteger,
-      default: undefined
+      default: undefined,
+      immutable: true
     },
 
     adjustmentAfterCents: {
       type: Number,
       min: 0,
       validate: Number.isSafeInteger,
-      default: undefined
+      default: undefined,
+      immutable: true
     },
 
     userId: {
@@ -158,6 +178,18 @@ walletTransactionSchema.index(
       idempotencyKey: { $type: "string" }
     },
     name: "unique_admin_wallet_adjustment_idempotency"
+  }
+);
+
+walletTransactionSchema.index(
+  { createdByFounderId: 1, idempotencyKey: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      createdByFounderId: { $type: "objectId" },
+      idempotencyKey: { $type: "string" }
+    },
+    name: "unique_founder_wallet_adjustment_idempotency"
   }
 );
 

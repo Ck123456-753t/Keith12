@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071426">
+  <meta name="description" content="Published PrimeTask Workspace member leaderboard.">
+  <link rel="icon" type="image/svg+xml" href="/assets/primetask-logo.svg">
+  <title>Leaderboard | PrimeTask Workspace</title>
+  <style>
+    :root{color-scheme:dark;--bg:#071426;--panel:#0b1b30;--soft:#10243c;--line:rgba(184,204,231,.14);--text:#f4f7fb;--muted:#a4b4c9;--blue:#60a5fa;--orange:#fb923c}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}body[data-theme="light"]{color-scheme:light;--bg:#f3f6fb;--panel:#fff;--soft:#f4f7fb;--line:rgba(23,32,51,.13);--text:#172033;--muted:#63738a;--blue:#2563eb;--orange:#ea7b24}
+    a{color:inherit;text-decoration:none}button,input{font:inherit}.shell{max-width:1120px;margin:auto;padding:24px clamp(14px,3vw,32px) 48px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:28px}.brand{display:flex;align-items:center;gap:11px;font-weight:850;letter-spacing:.04em}.mark{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:linear-gradient(145deg,#2563eb,#0e7490);color:white}.back{border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--panel);font-size:13px}.hero{padding:clamp(19px,4vw,34px);border:1px solid var(--line);border-radius:20px;background:linear-gradient(125deg,rgba(37,99,235,.18),transparent 62%),var(--panel);margin-bottom:20px}.eyebrow{color:var(--blue);font-weight:800;font-size:11px;letter-spacing:.13em;text-transform:uppercase}.hero h1{font-size:clamp(26px,5vw,40px);margin:9px 0}.hero p{margin:0;color:var(--muted);line-height:1.6}.search{display:flex;gap:10px;margin:20px 0}.search input{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:12px 14px}.search button{border:0;border-radius:10px;background:var(--blue);color:white;padding:0 18px;font-weight:750}.self{padding:16px;border:1px solid rgba(251,146,60,.38);border-radius:14px;background:rgba(251,146,60,.08);margin-bottom:16px}.self strong{color:var(--orange)}.grid{display:grid;gap:13px}.entry{display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:15px;padding:17px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}.rank{width:48px;height:48px;display:grid;place-items:center;border-radius:14px;background:var(--soft);color:var(--blue);font-weight:850;font-size:16px}.person{display:flex;align-items:center;gap:12px;min-width:0}.avatar{width:48px;height:48px;border-radius:50%;overflow:hidden;display:grid;place-items:center;flex:0 0 48px;background:var(--soft);color:var(--blue);font-weight:850}.avatar img{width:100%;height:100%;object-fit:cover}.name{font-weight:800;overflow-wrap:anywhere}.featured{font-size:10px;color:var(--orange);font-weight:800;letter-spacing:.08em;text-transform:uppercase}.details{grid-column:2/4;display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--line)}.wallet{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:13px}.wallet strong{color:var(--text);text-align:right}.total{text-align:right;align-self:start;white-space:nowrap}.total small{display:block;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.08em}.total strong{color:var(--orange);font-size:clamp(17px,3vw,22px)}.empty{padding:30px;text-align:center;border:1px dashed var(--line);border-radius:14px;color:var(--muted);line-height:1.6}.paging{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:20px}.paging button{padding:9px 14px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--text)}.paging button:disabled{opacity:.45}.status{color:var(--muted);font-size:13px}@media(max-width:560px){.entry{grid-template-columns:40px minmax(0,1fr);gap:10px;padding:13px}.rank{width:38px;height:38px}.person{gap:9px}.avatar{width:40px;height:40px;flex-basis:40px}.total{grid-column:2;grid-row:1;text-align:left;margin-left:49px;margin-top:-8px}.details{grid-column:1/3}.wallet{font-size:12px}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="top"><a class="brand" href="/dashboard"><span class="mark">P</span><span>PRIMETASK WORKSPACE</span></a><a class="back" href="/dashboard">← Dashboard</a></header>
+    <section class="hero"><div class="eyebrow">Member community</div><h1>Leaderboard</h1><p>See the published member rankings and the points calculated from available wallet balances. Withdrawals are shown separately.</p></section>
+    <div id="myPosition" class="self" hidden></div>
+    <form class="search" id="searchForm"><input id="searchInput" type="search" placeholder="Search members by name" aria-label="Search members by name"><button type="submit">Search</button></form>
+    <p id="status" class="status" aria-live="polite">Loading leaderboard…</p>
+    <section id="entries" class="grid" aria-live="polite"></section>
+    <nav id="paging" class="paging" aria-label="Leaderboard pages" hidden><button id="previous" type="button">Previous</button><span id="pageLabel" class="status"></span><button id="next" type="button">Next</button></nav>
+  </main>
+  <script src="/assets/js/config.js"></script>
+  <script>
+    "use strict";
+    const API = (window.PTW_API_BASE || "/api").replace(/\/+$/, "");
+    const state = { page: 1, query: "", pages: 1 };
+    const $ = id => document.getElementById(id);
+    const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+    const points = value => `${new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(Number(value) || 0)} points`;
+    const money = value => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(value) || 0);
+    function getTheme(){try{if((localStorage.getItem("primechat-theme")||localStorage.getItem("ptw-theme"))==="light")document.body.dataset.theme="light";}catch{}}
+    function renderEntry(entry){
+      const image = entry.profilePictureUrl ? `<img src="${esc(entry.profilePictureUrl)}" alt="">` : esc((entry.fullName || "M").trim().slice(0,1).toUpperCase());
+      const labels = {main:"Main wallet",transcription:"Transcription wallet",noteTaking:"Note-taking wallet"};
+      const wallets = Object.entries(entry.wallets || {}).map(([key,value]) => `<div class="wallet"><span>${labels[key] || esc(key)}</span><strong>${money(value.usd)} = ${points(value.points)}</strong></div>`).join("");
+      const withdrawal = entry.totalWithdrawals ? `<div class="wallet"><span>Total withdrawals</span><strong>${money(entry.totalWithdrawals.usd)} = ${points(entry.totalWithdrawals.points)}</strong></div>` : "";
+      return `<article class="entry"><div class="rank">#${entry.position}</div><div class="person"><div class="avatar">${image}</div><div><div class="name">${esc(entry.fullName)}</div>${entry.featured ? `<div class="featured">Featured member</div>` : ""}</div></div><div class="total"><small>Total available points</small><strong>${points(entry.totalPoints)}</strong></div><div class="details">${wallets}${withdrawal || ""}</div></article>`;
+    }
+    async function load(){
+      $("status").textContent="Loading leaderboard…"; $("entries").replaceChildren();
+      try{
+        const params=new URLSearchParams({page:state.page,limit:20});if(state.query)params.set("q",state.query);
+        const response=await fetch(`${API}/leaderboard?${params}`,{credentials:"include",headers:{Accept:"application/json"}});
+        const result=await response.json().catch(()=>({}));if(!response.ok||!result.success)throw new Error(result.message||"Leaderboard could not be loaded.");
+        if(!result.published){$("status").textContent="The Founder has not published the leaderboard yet.";$("paging").hidden=true;$("myPosition").hidden=true;return;}
+        const rows=result.entries||[];$("entries").innerHTML=rows.map(renderEntry).join("");
+        $("status").textContent=rows.length?`${result.pagination.total} published members`:"No published members match your search.";
+        const page=result.pagination||{page:1,pages:1,total:rows.length};state.pages=page.pages||1;
+        $("paging").hidden=state.pages<=1;$("previous").disabled=state.page<=1;$("next").disabled=state.page>=state.pages;$("pageLabel").textContent=`Page ${state.page} of ${state.pages}`;
+        const me=result.me; if(me){$("myPosition").hidden=false;$("myPosition").innerHTML=`Your position: <strong>#${me.position} · ${esc(me.fullName)} · ${points(me.totalPoints)}</strong>`;}else $("myPosition").hidden=true;
+      }catch(error){$("status").textContent=error.message;$("entries").innerHTML=`<div class="empty">${esc(error.message)}<br><a href="/dashboard">Return to dashboard</a></div>`;$("paging").hidden=true;}
+    }
+    $("searchForm").addEventListener("submit",event=>{event.preventDefault();state.query=$("searchInput").value.trim();state.page=1;load();});
+    $("previous").addEventListener("click",()=>{if(state.page>1){state.page--;load();}});
+    $("next").addEventListener("click",()=>{if(state.page<state.pages){state.page++;load();}});
+    getTheme();load();
+  </script>
+</body>
+</html>

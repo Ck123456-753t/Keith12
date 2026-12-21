@@ -4,11 +4,11 @@
   const $ = selector => document.querySelector(selector);
   const content = $("#content");
   const labels = {
-    overview: "Executive overview", deviceTransfers: "Device transfers", members: "People & membership", minutes: "Minute intelligence",
+    overview: "Executive overview", deviceTransfers: "Device transfers", members: "People & membership", leaderboard: "Leaderboard", minutes: "Minute intelligence",
     referrals: "Referral network", wallets: "Financial observatory", jobs: "Global work monitor",
     activity: "Activity & audit", announcements: "Founder announcements", profile: "My profile"
   };
-  const state = { view: "overview", csrf: null, founder: null, membersPage: 1, minutesPage: 1, jobsPage: 1, activityPage: 1, membersQuery: "", membersStatus: "", jobsService: "", jobsStatus: "", activityQuery: "" };
+  const state = { view: "overview", csrf: null, founder: null, membersPage: 1, leaderboardPage: 1, leaderboardQuery: "", minutesPage: 1, jobsPage: 1, activityPage: 1, membersQuery: "", membersStatus: "", jobsService: "", jobsStatus: "", activityQuery: "" };
   const esc = value => String(value ?? "").replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
   const number = value => Number(value || 0).toLocaleString();
   const money = cents => `$${(Number(cents || 0) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -130,6 +130,114 @@
     content.querySelectorAll("[data-member]").forEach(button => button.addEventListener("click", () => renderMember(button.dataset.member)));
     content.querySelectorAll("[data-member-status]").forEach(button => button.addEventListener("click", () => {
       openMemberStatusModal(button.dataset.memberStatus, button.dataset.status, button.dataset.name, renderMembers);
+    }));
+  }
+
+  async function renderLeaderboard() {
+    const params = new URLSearchParams({ page: state.leaderboardPage, limit: 12, q: state.leaderboardQuery });
+    const [configResult, summaryResult, memberResult, snapshotsResult] = await Promise.all([
+      api("/leaderboard/config"),
+      api("/leaderboard/summary"),
+      api(`/leaderboard/members?${params}`),
+      api("/leaderboard/snapshots?page=1&limit=5")
+    ]);
+    const entries = memberResult.data || [];
+    const memberCards = entries.map(member => {
+      const picture = `<span>${esc((member.fullName || "M").slice(0, 1).toUpperCase())}</span>`;
+      const walletNames = { main: "Main wallet", transcription: "Transcription wallet", noteTaking: "Note-taking wallet" };
+      const walletRows = Object.entries(member.wallets || {}).map(([category, balance]) => `<div class="lb-wallet-row"><span>${walletNames[category] || esc(category)}</span><strong>${money(Math.round(balance.usd * 100))} · ${number(balance.points)} pts</strong></div>`).join("") || `<p class="muted">No available wallet balances.</p>`;
+      const displayFirst = member.settings?.displayFirstName ?? member.fullName.split(" ")[0] ?? "";
+      const displayLast = member.settings?.displayLastName ?? member.fullName.split(" ").slice(1).join(" ");
+      return `<article class="lb-member-card" data-lb-member="${esc(member.memberId)}">
+        <div class="lb-member-head"><div class="lb-avatar">${picture}</div><div class="lb-member-title"><small>Current position ${number(member.position)}</small><h3>${esc(member.fullName)}</h3><strong class="lb-total">${number(member.totalPoints)} points</strong></div><div class="lb-badges">${member.featured ? `<span class="lb-badge">Featured</span>` : ""}${member.visible ? `<span class="lb-badge lb-published">Visible</span>` : `<span class="lb-badge lb-hidden">Hidden</span>`}</div></div>
+        <div class="lb-wallet-list">${walletRows}${member.totalWithdrawals ? `<div class="lb-wallet-row"><span>Total withdrawals</span><strong>${money(Math.round(member.totalWithdrawals.usd * 100))} · ${number(member.totalWithdrawals.points)} pts</strong></div>` : ""}</div>
+        <div class="lb-controls"><label>Displayed first name<input data-lb-first value="${esc(displayFirst)}" maxlength="60"></label><label>Displayed last name<input data-lb-last value="${esc(displayLast)}" maxlength="60"></label><label>Manual position<input data-lb-rank type="number" min="1" step="1" value="${member.manualRank || ""}" placeholder="Automatic"></label><label class="lb-check"><input data-lb-visible type="checkbox" ${member.visible ? "checked" : ""}> Publicly visible</label><label class="lb-check"><input data-lb-featured type="checkbox" ${member.featured ? "checked" : ""}> Feature member</label><label class="lb-check"><input data-lb-withdrawals type="checkbox" ${member.settings?.showWithdrawals ? "checked" : ""}> Show withdrawals publicly</label><button class="button button-primary" data-lb-save>Save member</button></div>
+        <form class="lb-adjust-form"><h4>Wallet adjustment</h4><div class="lb-controls"><label>Wallet<select name="category"><option value="main">Main wallet</option><option value="transcription">Transcription wallet</option><option value="noteTaking">Note-taking wallet</option></select></label><label>Action<select name="direction"><option value="credit">Credit</option><option value="debit">Debit</option></select></label><label>Amount (USD)<input name="amount" type="number" min="0.01" max="9999999.99" step="0.01" required></label><label>Required reason<input name="reason" maxlength="500" required></label><button class="button button-primary" type="submit">Review adjustment</button></div></form>
+        <div class="lb-history"><button class="button" data-lb-history>Load financial history</button><div data-lb-history-content></div></div>
+        <div class="lb-picture"><label class="button" for="lb-picture-${esc(member.memberId)}">Update profile picture</label><input id="lb-picture-${esc(member.memberId)}" data-lb-picture type="file" accept="image/jpeg,image/png,image/webp" hidden></div>
+      </article>`;
+    }).join("");
+    const snapshots = (snapshotsResult.data || []).map(item => `<div class="lb-snapshot"><span>${date(item.createdAt)} · ${number(item.memberCount)} members</span><button class="inline-link" data-lb-snapshot="${esc(item._id)}">View</button></div>`).join("") || `<p class="muted">No saved rankings yet.</p>`;
+    const summary = summaryResult.totals || {};
+    content.innerHTML = `${pageHead("Leaderboard", "Founder-only ranking controls, financial review, and wallet adjustments. Points are always derived from available wallet balances.")}
+      <section class="metric-grid"><article class="metric-card"><span>Total available balances</span><strong>${money(summary.availableCents)}</strong></article><article class="metric-card"><span>Main wallet balances</span><strong>${money(summary.byWallet?.mainCents)}</strong></article><article class="metric-card"><span>Transcription balances</span><strong>${money(summary.byWallet?.transcriptionCents)}</strong></article><article class="metric-card"><span>Note-taking balances</span><strong>${money(summary.byWallet?.noteTakingCents)}</strong></article><article class="metric-card"><span>Completed withdrawals</span><strong>${money(summary.paidWithdrawalsCents)}</strong></article></section>
+      <section class="panel lb-settings"><div><h2>Publication controls</h2><p class="muted">Public visibility is off until you enable and publish it.</p></div><label><input id="lb-enabled" type="checkbox" ${configResult.config.enabled ? "checked" : ""}> Enable leaderboard</label><label><input id="lb-published" type="checkbox" ${configResult.config.published ? "checked" : ""}> Publish to members</label><button class="button button-primary" id="lb-save-config">Save publication settings</button><button class="button" id="lb-create-snapshot">Preserve current ranking</button></section>
+      ${panel("Rank history", snapshots)}
+      ${panel("Search member rankings", `<div class="toolbar"><input id="lb-search" type="search" placeholder="Search member full name" value="${esc(state.leaderboardQuery)}"><button class="button button-primary" id="lb-search-button">Search</button></div><div class="lb-member-grid">${memberCards || `<div class="empty-state">No members found.</div>`}</div>${pagination(memberResult.pagination.page, memberResult.pagination.pages, "leaderboard")}`, `${number(memberResult.pagination.total)} members`)}`;
+    $("#lb-search-button").onclick = () => { state.leaderboardQuery = $("#lb-search").value.trim(); state.leaderboardPage = 1; renderLeaderboard().catch(showError); };
+    $("#lb-save-config").onclick = async () => {
+      const enabled = $("#lb-enabled").checked;
+      const published = $("#lb-published").checked;
+      try { await api("/leaderboard/config", { method: "PATCH", body: { enabled, published } }); toast("Leaderboard publication settings saved."); }
+      catch (error) { toast(error.message); }
+    };
+    $("#lb-create-snapshot").onclick = async () => {
+      if (!window.confirm("Preserve a snapshot of the current visible rankings?")) return;
+      try { await api("/leaderboard/snapshots", { method: "POST", body: { reason: "Founder saved ranking snapshot" } }); toast("Ranking snapshot preserved."); await renderLeaderboard(); }
+      catch (error) { toast(error.message); }
+    };
+    content.querySelectorAll("[data-lb-save]").forEach(button => button.addEventListener("click", async () => {
+      const card = button.closest("[data-lb-member]");
+      const rankText = card.querySelector("[data-lb-rank]").value.trim();
+      try {
+        await api(`/leaderboard/members/${encodeURIComponent(card.dataset.lbMember)}`, { method: "PATCH", body: {
+          firstName: card.querySelector("[data-lb-first]").value.trim(),
+          lastName: card.querySelector("[data-lb-last]").value.trim(),
+          visible: card.querySelector("[data-lb-visible]").checked,
+          featured: card.querySelector("[data-lb-featured]").checked,
+          showWithdrawals: card.querySelector("[data-lb-withdrawals]").checked,
+          manualRank: rankText ? Number(rankText) : null
+        } });
+        toast("Member ranking settings saved."); await renderLeaderboard();
+      } catch (error) { toast(error.message); }
+    }));
+    content.querySelectorAll(".lb-adjust-form").forEach(form => form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const card = form.closest("[data-lb-member]");
+      const formData = new FormData(form);
+      const amount = String(formData.get("amount") || "");
+      if (!window.confirm(`Confirm ${formData.get("direction")} of $${amount} to ${card.querySelector("h3").textContent}?`)) return;
+      const idempotencyKey = form.dataset.idempotencyKey || (form.dataset.idempotencyKey = crypto.randomUUID());
+      try {
+        const result = await api(`/leaderboard/members/${encodeURIComponent(card.dataset.lbMember)}/wallet-adjustments`, { method: "POST", headers: { "Idempotency-Key": idempotencyKey }, body: { category: formData.get("category"), direction: formData.get("direction"), amount, reason: formData.get("reason"), idempotencyKey } });
+        delete form.dataset.idempotencyKey;
+        toast(`Updated balance: ${money(Math.round(result.adjustment.newBalance * 100))}`); await renderLeaderboard();
+      } catch (error) { toast(error.message); }
+    }));
+    content.querySelectorAll("[data-lb-history]").forEach(button => button.addEventListener("click", async () => {
+      const card = button.closest("[data-lb-member]");
+      const target = card.querySelector("[data-lb-history-content]");
+      target.textContent = "Loading financial history…";
+      try {
+        const [history, financial] = await Promise.all([
+          api(`/leaderboard/members/${encodeURIComponent(card.dataset.lbMember)}/history?limit=20`),
+          api(`/leaderboard/members/${encodeURIComponent(card.dataset.lbMember)}/financial-summary`)
+        ]);
+        const walletRows = Object.entries(financial.financial.wallets).map(([key, wallet]) => `<div class="lb-history-row"><strong>${esc(key)} wallet</strong><span>Available ${money(wallet.availableBalanceCents)} · Earnings ${money(wallet.totalEarningsCents)} · Withdrawn ${money(wallet.totalWithdrawalsCents)}</span></div>`).join("");
+        const withdrawalRows = financial.financial.withdrawalHistory.map(row => `<div class="lb-history-row"><strong>${esc(row.category)} withdrawal · ${esc(row.status)}</strong><span>${money(Math.round(row.amount * 100))}</span><small>${date(row.createdAt)}</small></div>`).join("");
+        const transactionRows = (history.data || []).map(row => `<div class="lb-history-row"><strong>${esc(row.category)} · ${esc(row.type)}</strong><span>${money(row.amountCents)} ${esc(row.direction || "")}</span><small>${esc(row.reason)} · ${esc(row.performedBy)} · ${date(row.createdAt)}</small></div>`).join("");
+        target.innerHTML = `<h4>Wallet balances</h4>${walletRows}<h4>Withdrawal history</h4>${withdrawalRows || `<p class="muted">No withdrawal records.</p>`}<h4>Ledger history</h4>${transactionRows || `<p class="muted">No wallet transactions recorded.</p>`}`;
+      } catch (error) { target.textContent = error.message; }
+    }));
+    content.querySelectorAll("[data-lb-picture]").forEach(input => input.addEventListener("change", async () => {
+      const file = input.files?.[0]; if (!file) return;
+      const memberId = input.closest("[data-lb-member]").dataset.lbMember;
+      try {
+        const signed = await api(`/leaderboard/members/${encodeURIComponent(memberId)}/picture/signature`, { method: "POST", body: { size: file.size, originalName: file.name, type: file.type } });
+        const uploadData = new FormData(); Object.entries(signed.params).forEach(([key, value]) => uploadData.append(key, String(value)));
+        uploadData.append("api_key", signed.apiKey); uploadData.append("signature", signed.signature); uploadData.append("file", file);
+        const uploadResponse = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(signed.cloudName)}/image/upload`, { method: "POST", body: uploadData });
+        const uploaded = await uploadResponse.json(); if (!uploadResponse.ok || !uploaded.public_id) throw new Error("Profile-picture upload failed.");
+        await api(`/leaderboard/members/${encodeURIComponent(memberId)}/picture/complete`, { method: "POST", body: { publicId: uploaded.public_id } });
+        toast("Member profile picture updated."); await renderLeaderboard();
+      } catch (error) { toast(error.message); input.value = ""; }
+    }));
+    content.querySelectorAll("[data-lb-snapshot]").forEach(button => button.addEventListener("click", async () => {
+      try {
+        const result = await api(`/leaderboard/snapshots/${encodeURIComponent(button.dataset.lbSnapshot)}`);
+        const names = (result.snapshot.entries || []).map(row => `${row.position}. ${row.fullName} — ${number(row.totalPoints)} points`).join("\n");
+        window.alert(names || "This ranking snapshot has no entries.");
+      } catch (error) { toast(error.message); }
     }));
   }
 
@@ -458,7 +566,7 @@
 
   async function render() {
     content.innerHTML = `<div class="loading-state">Loading ${esc(labels[state.view] || "Founder HQ")}…</div>`;
-    const renderers = { overview: renderOverview, deviceTransfers: renderDeviceTransfers, members: renderMembers, minutes: renderMinutes, referrals: renderReferrals, wallets: renderWallets, jobs: renderJobs, activity: renderActivity, announcements: renderAnnouncements, profile: renderProfile };
+    const renderers = { overview: renderOverview, deviceTransfers: renderDeviceTransfers, members: renderMembers, leaderboard: renderLeaderboard, minutes: renderMinutes, referrals: renderReferrals, wallets: renderWallets, jobs: renderJobs, activity: renderActivity, announcements: renderAnnouncements, profile: renderProfile };
     await (renderers[state.view] || renderOverview)();
   }
 

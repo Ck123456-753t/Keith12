@@ -15,6 +15,7 @@ const {
 } = require("./middleware/portalAccess");
 
 const authRoutes = require("./routes/auth");
+const leaderboardRoutes = require("./routes/leaderboard");
 const founderRoutes = require("./routes/founder");
 const profileRoutes = require("./routes/profile");
 const chatRoutes = require("./routes/chat");
@@ -214,7 +215,9 @@ const authLimiter = rateLimit({
 });
 
 app.use("/api/auth", authLimiter, authRoutes);
+app.use("/api/founder/leaderboard", leaderboardRoutes.founderRouter);
 app.use("/api/founder", founderRoutes);
+app.use("/api/leaderboard", leaderboardRoutes.memberRouter);
 app.use("/api/profile", profileRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/notifications/push", pushSubscriptionsRoutes);
