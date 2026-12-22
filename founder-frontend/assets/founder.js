@@ -277,7 +277,7 @@
     const result = await api(`/users/${encodeURIComponent(id)}`);
     const member = result.member;
     const detailRows = `<div class="member-profile-summary">${memberAvatar(member)}<div><strong>${esc(name(member))}</strong><span>@${esc(member.username)}</span></div></div><div class="profile-grid">
-      <div class="profile-item"><small>Account status</small><strong>${badge(member.status)}</strong></div><div class="profile-item"><small>Member ID</small><strong>${esc(member.id)}</strong></div>
+      <div class="profile-item"><small>Account status</small><strong>${badge(member.status)}</strong></div><div class="profile-item"><small>Username</small><strong>@${esc(member.username)}</strong></div>
       <div class="profile-item"><small>Email</small><strong>${esc(member.email)}</strong></div><div class="profile-item"><small>Phone</small><strong>${esc(member.phone || "—")}</strong></div>
       <div class="profile-item"><small>Registration date</small><strong>${date(member.registeredAt)}</strong></div><div class="profile-item"><small>Last login</small><strong>${date(member.lastLoginAt)}</strong></div>
       <div class="profile-item"><small>Selected service</small><strong>${esc(member.selectedService || "—")}</strong></div><div class="profile-item"><small>Upline</small><strong>${esc(member.upline?.username || "None")}</strong></div>
