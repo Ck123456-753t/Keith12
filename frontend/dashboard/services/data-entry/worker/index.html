@@ -543,52 +543,44 @@
       .guide-banner { align-items: flex-start; flex-direction: column; }
     }
   </style>
+  <link rel="stylesheet" href="data-entry-shared.css">
 <link rel="icon" type="image/svg+xml" href="/assets/primetask-logo.svg">
 </head>
 <body>
   <div class="app">
-    <aside class="sidebar" id="sidebar">
-      <a class="brand" href="index">
+    <div class="de-menu-bar">
+      <a class="brand" href="index" aria-label="PrimeTask Data Entry dashboard">
         <span class="brand-mark">PT</span>
-        <span>
-          <span class="brand-name">PrimeTask</span>
-          <span class="brand-sub">Data Entry Workspace</span>
-        </span>
+        <span><span class="brand-name">PrimeTask</span><span class="brand-sub">Data Entry Workspace</span></span>
       </a>
-
-      <div class="nav-label">Workspace</div>
-      <nav class="nav-list" aria-label="Workspace navigation">
-        <a class="nav-link active" href="index"><span class="nav-icon">⌂</span>Dashboard</a>
-        <a class="nav-link" href="jobs"><span class="nav-icon">▤</span>Available Jobs</a>
-        <a class="nav-link" href="my-jobs"><span class="nav-icon">◷</span>My Jobs</a>
-        <a class="nav-link" href="submissions"><span class="nav-icon">✓</span>Submissions</a>
-      </nav>
-
-      <div class="nav-label">Finance</div>
-      <nav class="nav-list" aria-label="Finance navigation">
-        <a class="nav-link" href="earnings"><span class="nav-icon">$</span>Earnings</a>
-        <a class="nav-link" href="withdrawals"><span class="nav-icon">⇧</span>Withdrawals</a>
-      </nav>
-
-      <div class="nav-label">Account</div>
-      <nav class="nav-list" aria-label="Account navigation">
-        <a class="nav-link" href="profile"><span class="nav-icon">◎</span>My Profile</a>
-        <a class="nav-link" href="../../../../data-entry"><span class="nav-icon">▧</span>Learning Guide</a>
-      </nav>
-
-      <div class="sidebar-bottom">
-        <div class="help-card">
-          <strong>Need a hand?</strong>
-          <p>Visit the Data Entry learning guide for workflow instructions and practice exercises.</p>
-          <a href="../../../../data-entry">Open learning guide →</a>
-        </div>
+      <div class="de-menu-wrap">
+        <button class="de-menu-button" id="deMenuButton" type="button" aria-label="Open Data Entry navigation" aria-controls="deMenuPanel" aria-expanded="false">
+          <span aria-hidden="true">☰</span><span>Workspace menu</span><span class="de-menu-chevron" aria-hidden="true">⌄</span>
+        </button>
+        <nav class="de-menu-panel" id="deMenuPanel" aria-label="Data Entry workspace navigation" hidden>
+          <div class="de-menu-group"><div class="de-menu-label">Work</div>
+            <a class="de-menu-link" data-page="index" href="index"><span class="de-menu-icon">⌂</span>Dashboard</a>
+            <a class="de-menu-link" data-page="jobs" href="jobs"><span class="de-menu-icon">▤</span>Available orders</a>
+            <a class="de-menu-link" data-page="my-jobs" href="my-jobs"><span class="de-menu-icon">◷</span>My orders</a>
+            <a class="de-menu-link" data-page="submissions" href="submissions"><span class="de-menu-icon">✓</span>Submissions</a>
+          </div>
+          <div class="de-menu-group"><div class="de-menu-label">Bids &amp; earnings</div>
+            <a class="de-menu-link" data-page="bids" href="bids"><span class="de-menu-icon">◇</span>My bids</a>
+            <a class="de-menu-link" data-page="buy-bids" href="buy-bids"><span class="de-menu-icon">＋</span>Buy bids</a>
+            <a class="de-menu-link" data-page="earnings" href="earnings"><span class="de-menu-icon">$</span>Earnings &amp; transactions</a>
+            <a class="de-menu-link" data-page="withdrawals" href="withdrawals"><span class="de-menu-icon">⇧</span>Withdrawals</a>
+          </div>
+          <div class="de-menu-footer">
+            <a class="de-menu-link" data-page="profile" href="profile"><span class="de-menu-icon">◎</span>My profile</a>
+            <a class="de-menu-link" href="../../../../data-entry"><span class="de-menu-icon">▧</span>Learning guide</a>
+          </div>
+        </nav>
       </div>
-    </aside>
+    </div>
 
     <main class="main">
       <header class="topbar">
         <div class="top-left">
-          <button class="menu-toggle" id="menuToggle" type="button" aria-label="Open navigation" aria-expanded="false">☰</button>
           <div class="breadcrumb">Data Entry Workspace <span>/</span> <strong>Dashboard</strong></div>
         </div>
         <div class="top-right">
@@ -704,32 +696,9 @@
   </div>
 
   <script src="../../../../assets/js/config.js"></script>
+  <script defer src="data-entry-shared.js"></script>
   <script>
     "use strict";
-
-    const sidebar = document.getElementById("sidebar");
-    const menuToggle = document.getElementById("menuToggle");
-
-    menuToggle.addEventListener("click", () => {
-      const isOpen = sidebar.classList.toggle("open");
-      menuToggle.setAttribute("aria-expanded", String(isOpen));
-      menuToggle.setAttribute("aria-label", isOpen ? "Close navigation" : "Open navigation");
-      menuToggle.textContent = isOpen ? "×" : "☰";
-    });
-
-    document.addEventListener("click", (event) => {
-      if (
-        window.innerWidth <= 980 &&
-        sidebar.classList.contains("open") &&
-        !sidebar.contains(event.target) &&
-        !menuToggle.contains(event.target)
-      ) {
-        sidebar.classList.remove("open");
-        menuToggle.setAttribute("aria-expanded", "false");
-        menuToggle.setAttribute("aria-label", "Open navigation");
-        menuToggle.textContent = "☰";
-      }
-    });
 
     async function loadWorkerIdentity() {
       if (typeof window.PTW_AUTH_API_ME !== "string") {

@@ -75,6 +75,8 @@
     "/assets/icon-512-maskable.png",
     "/assets/icon-512.png",
     "/assets/js/config.js",
+    "/dashboard/services/data-entry/worker/data-entry-shared.css",
+    "/dashboard/services/data-entry/worker/data-entry-shared.js",
     "/assets/js/offline-status.js",
     "/assets/js/pwa-install-prompt.js",
     "/dashboard/assets/notification-popup.css",

@@ -426,17 +426,6 @@
       .quick-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
     }
     @media(max-width:760px) {
-      .layout { display:block; }
-      .sidebar {
-        position:fixed;
-        left:-270px;
-        top:0;
-        width:250px;
-        transition:left .25s ease;
-        box-shadow:15px 0 35px #0002;
-      }
-      .sidebar.open { left:0; }
-      .menu-toggle { display:block; }
       .topbar { height:65px;padding:0 15px; }
       .content { padding:17px 14px 35px; }
       .hero { min-height:230px;padding:25px 21px; }
@@ -459,6 +448,7 @@
       .admin-label { font-size:9px;padding:6px 8px; }
     }
   </style>
+<link rel="stylesheet" href="data-entry-admin-shared.css">
 <link rel="icon" type="image/svg+xml" href="/assets/primetask-logo.svg">
 
   <script src="/assets/js/operator-guard.js" defer></script>
@@ -466,45 +456,19 @@
 
 <body>
 <div class="layout" id="app" hidden>
-  <aside class="sidebar" id="sidebar">
-    <div class="brand">
-      <img src="/assets/primetask.jpg" alt="PrimeTask logo">
-      <div>
-        <strong>PrimeTask</strong>
-        <small>DATA ENTRY ADMIN</small>
-      </div>
+  <div class="de-admin-shell-bar">
+    <a class="de-admin-brand" href="index"><img src="/assets/primetask.jpg" alt=""><span><strong>PrimeTask</strong><small>DATA ENTRY ADMIN</small></span></a>
+    <div class="de-admin-menu-wrap">
+      <button class="de-admin-menu-button" id="deAdminMenuButton" type="button" aria-label="Open Data Entry admin navigation" aria-controls="deAdminMenuPanel" aria-expanded="false"><span aria-hidden="true">☰</span><span>Admin navigation</span><span aria-hidden="true">⌄</span></button>
+      <nav class="de-admin-menu-panel" id="deAdminMenuPanel" aria-label="Data Entry admin pages" hidden>
+        <div class="de-admin-menu-group"><div class="de-admin-menu-label">Operations</div><a href="index" aria-current="page">Overview</a><a href="jobs">Jobs</a><a href="in-progress">In progress</a><a href="submissions">Submissions</a><a href="withdrawals">Withdrawals</a></div>
+        <div class="de-admin-menu-group"><div class="de-admin-menu-label">Finance &amp; reporting</div><a href="bid-purchases">Bid purchases</a><a href="bid-packages">Bid packages</a><a href="earnings">Earnings</a><a href="transactions">Transactions</a><a href="reports">Reports</a></div>
+      </nav>
     </div>
-
-    <div class="nav-label">Workspace</div>
-    <nav class="nav-list">
-      <a class="nav-link active" href="index"><span class="nav-icon">▦</span>Overview</a>
-      <a class="nav-link" href="jobs"><span class="nav-icon">▤</span>Manage Jobs</a>
-      <a class="nav-link" href="in-progress"><span class="nav-icon">◷</span>In Progress</a>
-      <a class="nav-link" href="submissions"><span class="nav-icon">▣</span>Submissions</a>
-      <a class="nav-link" href="withdrawals"><span class="nav-icon">↗</span>Withdrawals</a>
-    </nav>
-
-    <div class="nav-label">Finance</div>
-    <nav class="nav-list">
-      <a class="nav-link" href="bid-purchases"><span class="nav-icon">◈</span>Bid Purchases</a>
-      <a class="nav-link" href="bid-packages"><span class="nav-icon">▧</span>Bid Packages</a>
-      <a class="nav-link" href="earnings"><span class="nav-icon">$</span>Earnings</a>
-      <a class="nav-link" href="transactions"><span class="nav-icon">⇄</span>Transactions</a>
-      <a class="nav-link" href="reports"><span class="nav-icon">▥</span>Reports</a>
-    </nav>
-
-    <div class="sidebar-bottom">
-      <div class="security-card">
-        <strong>🔒 Admin workspace</strong>
-        <p>Restricted to authorised PrimeTask administrators. All financial figures are loaded from the backend.</p>
-      </div>
-    </div>
-  </aside>
-
+  </div>
   <main class="main">
     <header class="topbar">
       <div class="top-left">
-        <button class="menu-toggle" id="menuToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
         <div class="breadcrumb">Data Entry / <strong>Overview</strong></div>
       </div>
       <div class="top-right">
@@ -621,6 +585,7 @@
 </div>
 
 <script src="../../../../assets/js/config.js"></script>
+<script defer src="data-entry-admin-shared.js"></script>
 <script>
 "use strict";
 
@@ -776,29 +741,6 @@ async function loadOverview() {
 }
 
 $("refreshBtn").addEventListener("click", loadOverview);
-
-const sidebar = $("sidebar");
-const menuToggle = $("menuToggle");
-
-menuToggle.addEventListener("click", () => {
-  const open = sidebar.classList.toggle("open");
-  menuToggle.setAttribute("aria-expanded", String(open));
-  menuToggle.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
-  menuToggle.textContent = open ? "×" : "☰";
-});
-
-document.addEventListener("click", event => {
-  if (
-    window.innerWidth <= 760 &&
-    sidebar.classList.contains("open") &&
-    !sidebar.contains(event.target) &&
-    !menuToggle.contains(event.target)
-  ) {
-    sidebar.classList.remove("open");
-    menuToggle.setAttribute("aria-expanded", "false");
-    menuToggle.textContent = "☰";
-  }
-});
 
 (async function init() {
   const allowed = await verifyAdmin();

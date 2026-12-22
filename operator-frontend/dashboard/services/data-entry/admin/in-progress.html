@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>In Progress | PrimeTask Data Entry Admin</title>
 <script src="../../../../assets/js/config.js"></script>
+<script defer src="data-entry-admin-shared.js"></script>
 <style>
 :root{--bg:#11151d;--panel:#202938;--line:#39465a;--text:#edf2ff;--muted:#9eacc2;--cyan:#54d9ed;--violet:#a78bfa;--red:#ff7777;--green:#65dfa9}
 *{box-sizing:border-box}
@@ -52,6 +53,7 @@ button.refresh{background:var(--cyan);color:#10222a}
 @media(max-width:850px){.cards{grid-template-columns:1fr}.nav{width:100%;overflow-x:auto;padding:5px 0}}
 @media(max-width:560px){main{padding:22px 12px 40px}.metrics{grid-template-columns:1fr}.metric{padding:14px}.panel{padding:14px}h1{font-size:23px}.details{gap:8px}.detail{padding:9px}}
 </style>
+<link rel="stylesheet" href="data-entry-admin-shared.css">
 <link rel="icon" type="image/svg+xml" href="/assets/primetask-logo.svg">
 
   <script src="/assets/js/operator-guard.js" defer></script>
@@ -66,18 +68,17 @@ button.refresh{background:var(--cyan);color:#10222a}
 <div id="app">
 <header class="top">
 <div class="brand">PTW <span>ASSIGNMENT MONITOR</span></div>
-<nav class="nav">
-<a href="index">Overview</a>
-<a href="jobs">Jobs</a>
-<a class="active" href="in-progress">In progress</a>
-<a href="submissions">Submissions</a>
-<a href="withdrawals">Withdrawals</a>
-<a href="bid-purchases">Bid purchases</a>
-<a href="bid-packages">Bid packages</a>
-<a href="earnings">Earnings</a>
-<a href="transactions">Transactions</a>
-<a href="reports">Reports</a>
-</nav>
+<div class="de-admin-menu-wrap">
+  <button class="de-admin-menu-button" id="deAdminMenuButton" type="button" aria-label="Open Data Entry admin navigation" aria-controls="deAdminMenuPanel" aria-expanded="false"><span aria-hidden="true">☰</span><span>Admin navigation</span><span aria-hidden="true">⌄</span></button>
+  <nav class="de-admin-menu-panel" id="deAdminMenuPanel" aria-label="Data Entry admin pages" hidden>
+    <div class="de-admin-menu-group"><div class="de-admin-menu-label">Operations</div>
+      <a href="index">Overview</a><a href="jobs">Jobs</a><a href="in-progress">In progress</a><a href="submissions">Submissions</a><a href="withdrawals">Withdrawals</a>
+    </div>
+    <div class="de-admin-menu-group"><div class="de-admin-menu-label">Finance &amp; reporting</div>
+      <a href="bid-purchases">Bid purchases</a><a href="bid-packages">Bid packages</a><a href="earnings">Earnings</a><a href="transactions">Transactions</a><a href="reports">Reports</a>
+    </div>
+  </nav>
+</div>
 </header>
 
 <main>

@@ -53,26 +53,67 @@ footer{margin-top:40px;background:#06265c;color:#c6ddfb;padding:24px;border-radi
 
 </style>
 <link rel="icon" type="image/svg+xml" href="/assets/primetask-logo.svg">
-<style id="ptw-marketing-typography-scale">body { font-size: 11.25px; }</style>
+<style id="ptw-marketing-typography-scale">body { font-size: 11.25px; }
+/* Yellow-and-white learning guide refresh */
+:root{--navy:#292719;--blue:#8b6500;--sky:#fff3c0;--ink:#292719;--muted:#777363;--line:#eee9d8;--paper:#fff;--wash:#faf9f4;--orange:#f4c542;--green:#287b56;--shadow:0 12px 34px rgba(69,57,15,.06)}
+body{background:var(--wash);color:var(--ink)}
+.topbar{background:rgba(255,255,255,.97);color:var(--ink);border-bottom:1px solid var(--line);box-shadow:0 5px 18px rgba(69,57,15,.045)}
+.brand small{color:#817b68}.brandmark{background:linear-gradient(135deg,#ffe47c,#f4c542);color:#493600}
+.topnav{color:#625e4d}.topnav a:hover{color:#493600}.topnav .pill{background:#f4c542;color:#332707}
+.layout{grid-template-columns:225px minmax(0,1fr)}
+.sidebar{background:#fff;border-color:var(--line)}
+.side-label{color:#91896e}.side-link{color:#625e4d}.side-link .ico{background:#fff3c0;color:#806000}
+.side-link.active{background:#fff2bf;color:#493600;border-left-color:#d8aa21}
+.side-note{background:linear-gradient(145deg,#fff2bf,#fffdf5);color:#493600;border:1px solid #f0e4b8}.side-note span{color:#716a58}
+main{color:var(--ink)}.hero{background:#fff5c8;color:var(--ink);border:1px solid #f0e4b8;box-shadow:var(--shadow)}
+.hero h1{color:var(--ink)}.hero h1 em{color:#8b6500}.hero p,.hero-meta{color:#6e6857}.hero-visual{background-image:linear-gradient(90deg,#fff5c8 0%,#fff5c822 24%,#fff5c800 60%),url('https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1200&q=85')}
+.hero-visual:after{background:#fffdf0df;color:#5e4a0a;border-color:#d9b638}.btn{background:#f4c542;color:#332707}.btn.secondary{background:#ffffffc7;border-color:#d9c77f;color:#55450d}
+.metric,.panel,.exercise,.photo-card,.tool-card,.step{border-color:var(--line);box-shadow:var(--shadow)}
+.metric{background:#fff}.metric strong{color:var(--ink)}.section-head h2{color:var(--ink)}
+input,select,textarea{border-color:var(--line)}input:focus,select:focus,textarea:focus{border-color:#c39716}
+@media(max-width:760px){.sidebar{background:#fff}}
+
+
+.guide-menu-wrap{position:relative;z-index:40}
+.de-menu-button{min-height:40px;padding:0 13px;display:inline-flex;align-items:center;gap:9px;color:#493d16;background:#fff7d8;border:1px solid #ebdda6;border-radius:10px;font:700 11px inherit;cursor:pointer}
+.de-menu-button:hover,.de-menu-button[aria-expanded="true"]{background:#ffefad}
+.de-menu-chevron{color:#8a6b14;transition:transform .18s ease}
+.de-menu-button[aria-expanded="true"] .de-menu-chevron{transform:rotate(180deg)}
+.de-menu-panel{position:absolute;right:0;top:calc(100% + 8px);width:min(300px,calc(100vw - 28px));max-height:min(70vh,520px);overflow:auto;padding:8px;background:#fff;border:1px solid var(--line);border-radius:13px;box-shadow:0 18px 45px rgba(42,35,12,.17)}
+.de-menu-panel[hidden]{display:none!important}
+.de-menu-group+.de-menu-group,.de-menu-footer{margin-top:5px;padding-top:6px;border-top:1px solid #f1eee5}
+.de-menu-label{padding:7px 10px 5px;color:#91896e;font-size:9px;font-weight:800;letter-spacing:1px;text-transform:uppercase}
+.de-menu-link{min-height:36px;padding:0 10px;display:flex;align-items:center;gap:9px;border-radius:8px;color:#534f41;font-size:11px;font-weight:650}
+.de-menu-link:hover{color:#493600;background:#fff2bf}
+.de-menu-icon{width:18px;text-align:center;color:#927000;font-size:13px}
+.layout{display:block;min-height:calc(100vh - 68px)}
+header.topbar{height:68px;min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:nowrap}
+.guide-menu-wrap{margin-left:auto}
+main{padding-top:24px}
+@media(max-width:760px){header.topbar{height:62px;min-height:62px}.layout{min-height:calc(100vh - 62px)}}
+</style>
 </head>
 <body>
 <header class="topbar">
   <a class="brand" href="#top"><span class="brandmark">P</span><span>PrimeTask <small>WORKSPACE</small></span></a>
-  <nav class="topnav"><a href="#workflow">Workflow</a><a href="#practice">Practice datasets</a><a href="#mobile">Phone guide</a><a class="pill" href="#practice">Open practice sheet ↗</a></nav>
+  <div class="guide-menu-wrap">
+    <button class="de-menu-button" id="deMenuButton" type="button" aria-label="Open Data Entry guide navigation" aria-controls="deMenuPanel" aria-expanded="false"><span aria-hidden="true">☰</span><span>Guide menu</span><span class="de-menu-chevron" aria-hidden="true">⌄</span></button>
+    <nav class="de-menu-panel" id="deMenuPanel" aria-label="Data Entry guide navigation" hidden>
+      <div class="de-menu-group"><div class="de-menu-label">Field guide</div>
+        <a class="de-menu-link" href="#top"><span class="de-menu-icon">⌂</span>Overview</a>
+        <a class="de-menu-link" href="#tools"><span class="de-menu-icon">▦</span>Tools &amp; apps</a>
+        <a class="de-menu-link" href="#workflow"><span class="de-menu-icon">↗</span>Workflow</a>
+        <a class="de-menu-link" href="#practice"><span class="de-menu-icon">▤</span>Practice datasets</a>
+        <a class="de-menu-link" href="#mobile"><span class="de-menu-icon">▯</span>Phone guide</a>
+        <a class="de-menu-link" href="#quality"><span class="de-menu-icon">✓</span>Quality control</a>
+        <a class="de-menu-link" href="#exercises"><span class="de-menu-icon">◎</span>Practice tasks</a>
+        <a class="de-menu-link" href="#faq"><span class="de-menu-icon">?</span>Help desk</a>
+      </div>
+      <div class="de-menu-footer"><a class="de-menu-link" href="/dashboard/services/data-entry/worker/index"><span class="de-menu-icon">↗</span>Open worker dashboard</a></div>
+    </nav>
+  </div>
 </header>
 <div class="layout" id="top">
-<aside class="sidebar">
-  <div class="side-label">Field guide</div>
-  <a class="side-link active" href="#top"><span class="ico">⌂</span>Overview</a>
-  <a class="side-link" href="#tools"><span class="ico">▦</span>Tools & apps</a>
-  <a class="side-link" href="#workflow"><span class="ico">↗</span>Workflow</a>
-  <a class="side-link" href="#practice"><span class="ico">▤</span>Sample datasets</a>
-  <a class="side-link" href="#mobile"><span class="ico">▯</span>Google Sheets on phone</a>
-  <a class="side-link" href="#quality"><span class="ico">✓</span>Quality control</a>
-  <a class="side-link" href="#exercises"><span class="ico">◎</span>Practice tasks</a>
-  <a class="side-link" href="#faq"><span class="ico">?</span>Help desk</a>
-  <div class="side-note"><b>Learn by doing.</b><span>Edit the practice table, switch datasets, then export your work as CSV. No pretend magic, just useful practice.</span><div class="progress"><div id="progressBar"></div></div><span id="progressText">1 of 7 sections explored</span></div>
-</aside>
 <main>
 <section class="hero">
   <div class="hero-copy"><div class="eyebrow" style="color:#8adfff">PrimeTask learning lab / 01</div><h1>Make data clean.<br><em>Make work count.</em></h1><p>A practical field guide to accurate data entry, spreadsheet handling, and quality checks. Learn the workflow, use sample records, and practise with the tools people actually use on phones and computers.</p><div class="hero-actions"><a class="btn" href="#practice">Start with a dataset ↘</a><a class="btn secondary" href="#mobile">Use Sheets on mobile</a></div><div class="hero-meta"><span>◉ Beginner friendly</span><span>▤ Editable sample sheets</span><span>✓ Quality-first workflow</span></div></div>
@@ -202,5 +243,6 @@ const sections=[...document.querySelectorAll("main section")];const seen=new Set
 document.querySelectorAll(".quality-check").forEach(c=>c.addEventListener("change",()=>{const n=[...document.querySelectorAll(".quality-check")].filter(x=>x.checked).length;toast(n+" of 4 quality checks completed.");}));
 renderTable();
 </script>
+<script src="/dashboard/services/data-entry/worker/data-entry-shared.js" defer></script>
 </body>
 </html>

@@ -125,6 +125,7 @@ footer{text-align:center;color:#65758c;font-size:10px;padding:20px}
   .metric .value{font-size:22px}
 }
 </style>
+<link rel="stylesheet" href="data-entry-admin-shared.css">
 <link rel="icon" type="image/svg+xml" href="/assets/primetask-logo.svg">
 
   <script src="/assets/js/operator-guard.js" defer></script>
@@ -136,18 +137,17 @@ footer{text-align:center;color:#65758c;font-size:10px;padding:20px}
     <div class="brand">PRIME<span>TASK</span> / DATA ENTRY</div>
     <div style="font-size:11px;color:#91a2ba">ADMIN ANALYTICS</div>
   </div>
-  <nav>
-    <a href="index">Overview</a>
-    <a href="jobs">Jobs</a>
-    <a href="in-progress">In Progress</a>
-    <a href="submissions">Submissions</a>
-    <a href="withdrawals">Withdrawals</a>
-    <a href="bid-purchases">Bid Purchases</a>
-    <a href="earnings">Earnings</a>
-    <a href="transactions">Transactions</a>
-    <a href="bid-packages">Bid Packages</a>
-    <a class="active" href="reports">Reports</a>
+  <div class="de-admin-menu-wrap">
+  <button class="de-admin-menu-button" id="deAdminMenuButton" type="button" aria-label="Open Data Entry admin navigation" aria-controls="deAdminMenuPanel" aria-expanded="false"><span aria-hidden="true">☰</span><span>Admin navigation</span><span aria-hidden="true">⌄</span></button>
+  <nav class="de-admin-menu-panel" id="deAdminMenuPanel" aria-label="Data Entry admin pages" hidden>
+    <div class="de-admin-menu-group"><div class="de-admin-menu-label">Operations</div>
+      <a href="index">Overview</a><a href="jobs">Jobs</a><a href="in-progress">In progress</a><a href="submissions">Submissions</a><a href="withdrawals">Withdrawals</a>
+    </div>
+    <div class="de-admin-menu-group"><div class="de-admin-menu-label">Finance &amp; reporting</div>
+      <a href="bid-purchases">Bid purchases</a><a href="bid-packages">Bid packages</a><a href="earnings">Earnings</a><a href="transactions">Transactions</a><a href="reports">Reports</a>
+    </div>
   </nav>
+</div>
 </header>
 
 <main>
@@ -292,6 +292,7 @@ footer{text-align:center;color:#65758c;font-size:10px;padding:20px}
 <footer>PrimeTask Workspace · Data Entry Administration</footer>
 
 <script src="../../../../assets/js/config.js"></script>
+<script defer src="data-entry-admin-shared.js"></script>
 <script>
 (() => {
   "use strict";

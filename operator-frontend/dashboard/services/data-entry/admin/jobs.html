@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Entry Jobs | PrimeTask Admin</title>
 <script src="../../../../assets/js/config.js"></script>
+<script defer src="data-entry-admin-shared.js"></script>
 <style>
 :root{--bg:#101b22;--panel:#192a32;--line:#30464d;--text:#edf7f4;--muted:#9bb4b0;--accent:#39d6ae;--orange:#ffad66;--danger:#ff7373}
 *{box-sizing:border-box}
@@ -54,6 +55,7 @@ small{color:var(--muted)}
 @media(max-width:900px){.layout{grid-template-columns:1fr}.nav{width:100%;overflow-x:auto;padding:5px 0}}
 @media(max-width:520px){main{padding:20px 12px 40px}.panel{padding:15px}h1{font-size:23px}.two{grid-template-columns:1fr}.top{padding:15px}}
 </style>
+<link rel="stylesheet" href="data-entry-admin-shared.css">
 <link rel="icon" type="image/svg+xml" href="/assets/primetask-logo.svg">
 
   <script src="/assets/js/operator-guard.js" defer></script>
@@ -68,18 +70,17 @@ small{color:var(--muted)}
 <div id="app">
 <header class="top">
 <div class="brand">PRIMETASK <span>DATA ENTRY</span></div>
-<nav class="nav">
-<a href="index">Overview</a>
-<a class="active" href="jobs">Jobs</a>
-<a href="in-progress">In progress</a>
-<a href="submissions">Submissions</a>
-<a href="withdrawals">Withdrawals</a>
-<a href="bid-purchases">Bid purchases</a>
-<a href="bid-packages">Bid packages</a>
-<a href="earnings">Earnings</a>
-<a href="transactions">Transactions</a>
-<a href="reports">Reports</a>
-</nav>
+<div class="de-admin-menu-wrap">
+  <button class="de-admin-menu-button" id="deAdminMenuButton" type="button" aria-label="Open Data Entry admin navigation" aria-controls="deAdminMenuPanel" aria-expanded="false"><span aria-hidden="true">☰</span><span>Admin navigation</span><span aria-hidden="true">⌄</span></button>
+  <nav class="de-admin-menu-panel" id="deAdminMenuPanel" aria-label="Data Entry admin pages" hidden>
+    <div class="de-admin-menu-group"><div class="de-admin-menu-label">Operations</div>
+      <a href="index">Overview</a><a href="jobs">Jobs</a><a href="in-progress">In progress</a><a href="submissions">Submissions</a><a href="withdrawals">Withdrawals</a>
+    </div>
+    <div class="de-admin-menu-group"><div class="de-admin-menu-label">Finance &amp; reporting</div>
+      <a href="bid-purchases">Bid purchases</a><a href="bid-packages">Bid packages</a><a href="earnings">Earnings</a><a href="transactions">Transactions</a><a href="reports">Reports</a>
+    </div>
+  </nav>
+</div>
 </header>
 
 <main>

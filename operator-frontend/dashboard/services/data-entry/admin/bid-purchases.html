@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Data Entry | Bid Purchases</title>
 <script src="../../../../assets/js/config.js"></script>
+<script defer src="data-entry-admin-shared.js"></script>
 <style>
 :root{--bg:#17130d;--panel:#282116;--line:#55452a;--text:#fff8e8;--muted:#c2b494;--accent:#fbbf24;--green:#4ade80;--red:#fb7185;--blue:#7dd3fc}
 *{box-sizing:border-box}
@@ -40,6 +41,7 @@ input{flex:1;min-width:180px}
 #error{color:#fda4af;margin-bottom:12px}
 @media(max-width:600px){.stats{grid-template-columns:1fr 1fr}.stat:last-child{grid-column:span 2}}
 </style>
+<link rel="stylesheet" href="data-entry-admin-shared.css">
 <link rel="icon" type="image/svg+xml" href="/assets/primetask-logo.svg">
 
   <script src="/assets/js/operator-guard.js" defer></script>
@@ -50,18 +52,17 @@ input{flex:1;min-width:180px}
   <div><h1>Bid Purchases</h1><div class="sub">M-Pesa payment records and provider verification evidence</div></div>
   <button class="refresh" id="refresh">Refresh</button>
  </div>
- <nav>
-  <a href="index">Overview</a>
-  <a href="jobs">Jobs</a>
-  <a href="in-progress">In Progress</a>
-  <a href="submissions">Submissions</a>
-  <a href="withdrawals">Withdrawals</a>
-  <a class="active" href="bid-purchases">Bid Purchases</a>
-  <a href="earnings">Earnings</a>
-  <a href="transactions">Transactions</a>
-  <a href="bid-packages">Bid Packages</a>
-  <a href="reports">Reports</a>
- </nav>
+ <div class="de-admin-menu-wrap">
+  <button class="de-admin-menu-button" id="deAdminMenuButton" type="button" aria-label="Open Data Entry admin navigation" aria-controls="deAdminMenuPanel" aria-expanded="false"><span aria-hidden="true">☰</span><span>Admin navigation</span><span aria-hidden="true">⌄</span></button>
+  <nav class="de-admin-menu-panel" id="deAdminMenuPanel" aria-label="Data Entry admin pages" hidden>
+    <div class="de-admin-menu-group"><div class="de-admin-menu-label">Operations</div>
+      <a href="index">Overview</a><a href="jobs">Jobs</a><a href="in-progress">In progress</a><a href="submissions">Submissions</a><a href="withdrawals">Withdrawals</a>
+    </div>
+    <div class="de-admin-menu-group"><div class="de-admin-menu-label">Finance &amp; reporting</div>
+      <a href="bid-purchases">Bid purchases</a><a href="bid-packages">Bid packages</a><a href="earnings">Earnings</a><a href="transactions">Transactions</a><a href="reports">Reports</a>
+    </div>
+  </nav>
+</div>
 </header>
 
 <main>

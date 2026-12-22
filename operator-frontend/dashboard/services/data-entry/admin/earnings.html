@@ -38,6 +38,7 @@ td strong{font-weight:700}
 .error{color:var(--red)}.footer{color:var(--muted);font-size:11px;margin-top:15px}
 @media(max-width:600px){header{padding:15px}.head{align-items:flex-start}h1{font-size:23px}.card{padding:15px}.amount{font-size:23px}main{margin-top:20px}}
 </style>
+<link rel="stylesheet" href="data-entry-admin-shared.css">
 <link rel="icon" type="image/svg+xml" href="/assets/primetask-logo.svg">
 
   <script src="/assets/js/operator-guard.js" defer></script>
@@ -48,18 +49,17 @@ td strong{font-weight:700}
   <div class="brand">PrimeTask <span>Workspace</span> · Admin</div>
   <div class="muted" style="font-size:12px">Data Entry Finance</div>
  </div>
- <nav>
-  <a href="index">Overview</a>
-  <a href="jobs">Jobs</a>
-  <a href="in-progress">In Progress</a>
-  <a href="submissions">Submissions</a>
-  <a href="withdrawals">Withdrawals</a>
-  <a href="bid-purchases">Bid Purchases</a>
-  <a class="active" href="earnings">Earnings</a>
-  <a href="transactions">Transactions</a>
-  <a href="bid-packages">Bid Packages</a>
-  <a href="reports">Reports</a>
- </nav>
+ <div class="de-admin-menu-wrap">
+  <button class="de-admin-menu-button" id="deAdminMenuButton" type="button" aria-label="Open Data Entry admin navigation" aria-controls="deAdminMenuPanel" aria-expanded="false"><span aria-hidden="true">☰</span><span>Admin navigation</span><span aria-hidden="true">⌄</span></button>
+  <nav class="de-admin-menu-panel" id="deAdminMenuPanel" aria-label="Data Entry admin pages" hidden>
+    <div class="de-admin-menu-group"><div class="de-admin-menu-label">Operations</div>
+      <a href="index">Overview</a><a href="jobs">Jobs</a><a href="in-progress">In progress</a><a href="submissions">Submissions</a><a href="withdrawals">Withdrawals</a>
+    </div>
+    <div class="de-admin-menu-group"><div class="de-admin-menu-label">Finance &amp; reporting</div>
+      <a href="bid-purchases">Bid purchases</a><a href="bid-packages">Bid packages</a><a href="earnings">Earnings</a><a href="transactions">Transactions</a><a href="reports">Reports</a>
+    </div>
+  </nav>
+</div>
 </header>
 
 <main>
@@ -114,6 +114,7 @@ td strong{font-weight:700}
 </main>
 
 <script src="../../../../assets/js/config.js"></script>
+<script defer src="data-entry-admin-shared.js"></script>
 <script>
 "use strict";
 
