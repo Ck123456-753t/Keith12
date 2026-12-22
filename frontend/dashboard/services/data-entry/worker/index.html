@@ -548,37 +548,8 @@
 </head>
 <body>
   <div class="app">
-    <div class="de-menu-bar">
-      <a class="brand" href="index" aria-label="PrimeTask Data Entry dashboard">
-        <span class="brand-mark">PT</span>
-        <span><span class="brand-name">PrimeTask</span><span class="brand-sub">Data Entry Workspace</span></span>
-      </a>
-      <div class="de-menu-wrap">
-        <button class="de-menu-button" id="deMenuButton" type="button" aria-label="Open Data Entry navigation" aria-controls="deMenuPanel" aria-expanded="false">
-          <span aria-hidden="true">☰</span><span>Workspace menu</span><span class="de-menu-chevron" aria-hidden="true">⌄</span>
-        </button>
-        <nav class="de-menu-panel" id="deMenuPanel" aria-label="Data Entry workspace navigation" hidden>
-          <div class="de-menu-group"><div class="de-menu-label">Work</div>
-            <a class="de-menu-link" data-page="index" href="index"><span class="de-menu-icon">⌂</span>Dashboard</a>
-            <a class="de-menu-link" data-page="jobs" href="jobs"><span class="de-menu-icon">▤</span>Available orders</a>
-            <a class="de-menu-link" data-page="my-jobs" href="my-jobs"><span class="de-menu-icon">◷</span>My orders</a>
-            <a class="de-menu-link" data-page="submissions" href="submissions"><span class="de-menu-icon">✓</span>Submissions</a>
-          </div>
-          <div class="de-menu-group"><div class="de-menu-label">Bids &amp; earnings</div>
-            <a class="de-menu-link" data-page="bids" href="bids"><span class="de-menu-icon">◇</span>My bids</a>
-            <a class="de-menu-link" data-page="buy-bids" href="buy-bids"><span class="de-menu-icon">＋</span>Buy bids</a>
-            <a class="de-menu-link" data-page="earnings" href="earnings"><span class="de-menu-icon">$</span>Earnings &amp; transactions</a>
-            <a class="de-menu-link" data-page="withdrawals" href="withdrawals"><span class="de-menu-icon">⇧</span>Withdrawals</a>
-          </div>
-          <div class="de-menu-footer">
-            <a class="de-menu-link" data-page="profile" href="profile"><span class="de-menu-icon">◎</span>My profile</a>
-            <a class="de-menu-link" href="../../../../data-entry"><span class="de-menu-icon">▧</span>Learning guide</a>
-          </div>
-        </nav>
-      </div>
-    </div>
-
-    <main class="main">
+    <div data-de-menu data-active-page="index"></div>
+<main class="main">
       <header class="topbar">
         <div class="top-left">
           <div class="breadcrumb">Data Entry Workspace <span>/</span> <strong>Dashboard</strong></div>
@@ -597,7 +568,7 @@
             <p>Pick up where you left off, check your current workload, or find your next assignment.</p>
           </div>
           <div class="welcome-actions">
-            <a class="btn btn-primary" href="jobs">Browse available jobs <span aria-hidden="true">→</span></a>
+            <a class="btn btn-primary" href="jobs.html">Browse available jobs <span aria-hidden="true">→</span></a>
             <span class="welcome-hint">Choose work that fits your schedule</span>
           </div>
         </section>
@@ -607,7 +578,7 @@
             <h2>Your work at a glance</h2>
             <p>Live totals from your Data Entry workspace.</p>
           </div>
-          <a class="section-link" href="my-jobs">Open my jobs <span aria-hidden="true">→</span></a>
+          <a class="section-link" href="my-jobs.html">Open my jobs <span aria-hidden="true">→</span></a>
         </div>
 
         <section class="stats" aria-label="Workspace statistics">
@@ -658,22 +629,22 @@
               <span>Shortcuts</span>
             </div>
             <div class="quick-actions">
-              <a class="quick-action" href="jobs">
+              <a class="quick-action" href="jobs.html">
                 <span class="quick-action-icon" aria-hidden="true">▤</span>
                 <span class="quick-action-copy"><strong>Find a new assignment</strong><small>Review available jobs and requirements</small></span>
                 <span class="quick-action-arrow" aria-hidden="true">→</span>
               </a>
-              <a class="quick-action" href="my-jobs">
+              <a class="quick-action" href="my-jobs.html">
                 <span class="quick-action-icon" aria-hidden="true">◷</span>
                 <span class="quick-action-copy"><strong>Continue active work</strong><small>Open your current assignments</small></span>
                 <span class="quick-action-arrow" aria-hidden="true">→</span>
               </a>
-              <a class="quick-action" href="submissions">
+              <a class="quick-action" href="submissions.html">
                 <span class="quick-action-icon" aria-hidden="true">✓</span>
                 <span class="quick-action-copy"><strong>Check a submission</strong><small>See review status and feedback</small></span>
                 <span class="quick-action-arrow" aria-hidden="true">→</span>
               </a>
-              <a class="quick-action" href="earnings">
+              <a class="quick-action" href="earnings.html">
                 <span class="quick-action-icon" aria-hidden="true">$</span>
                 <span class="quick-action-copy"><strong>View Data Entry earnings</strong><small>Open your earnings ledger</small></span>
                 <span class="quick-action-arrow" aria-hidden="true">→</span>
@@ -687,7 +658,7 @@
             <strong>Build accuracy into every assignment.</strong>
             <p>Use the Data Entry learning guide to review workflows, practice with sample datasets and improve quality control.</p>
           </div>
-          <a href="../../../../data-entry">Read the guide →</a>
+          <a href="/data-entry.html">Read the guide →</a>
         </section>
 
         <footer class="footer">PrimeTask Workspace · Data Entry</footer>

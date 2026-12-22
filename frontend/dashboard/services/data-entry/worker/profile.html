@@ -94,35 +94,7 @@ textarea.field{min-height:110px;resize:vertical;line-height:1.7}
 </head>
 <body>
 <div class="app">
-<div class="de-menu-bar">
-  <a class="brand" href="index" aria-label="PrimeTask Data Entry dashboard">
-    <span class="brand-mark">PT</span>
-    <span><span class="brand-name">PrimeTask</span><span class="brand-sub">Data Entry Workspace</span></span>
-  </a>
-  <div class="de-menu-wrap">
-    <button class="de-menu-button" id="deMenuButton" type="button" aria-label="Open Data Entry navigation" aria-controls="deMenuPanel" aria-expanded="false">
-      <span aria-hidden="true">☰</span><span>Workspace menu</span><span class="de-menu-chevron" aria-hidden="true">⌄</span>
-    </button>
-    <nav class="de-menu-panel" id="deMenuPanel" aria-label="Data Entry workspace navigation" hidden>
-      <div class="de-menu-group"><div class="de-menu-label">Work</div>
-        <a class="de-menu-link" data-page="index" href="index"><span class="de-menu-icon">⌂</span>Dashboard</a>
-        <a class="de-menu-link" data-page="jobs" href="jobs"><span class="de-menu-icon">▤</span>Available orders</a>
-        <a class="de-menu-link" data-page="my-jobs" href="my-jobs"><span class="de-menu-icon">◷</span>My orders</a>
-        <a class="de-menu-link" data-page="submissions" href="submissions"><span class="de-menu-icon">✓</span>Submissions</a>
-      </div>
-      <div class="de-menu-group"><div class="de-menu-label">Bids &amp; earnings</div>
-        <a class="de-menu-link" data-page="bids" href="bids"><span class="de-menu-icon">◇</span>My bids</a>
-        <a class="de-menu-link" data-page="buy-bids" href="buy-bids"><span class="de-menu-icon">＋</span>Buy bids</a>
-        <a class="de-menu-link" data-page="earnings" href="earnings"><span class="de-menu-icon">$</span>Earnings &amp; transactions</a>
-        <a class="de-menu-link" data-page="withdrawals" href="withdrawals"><span class="de-menu-icon">⇧</span>Withdrawals</a>
-      </div>
-      <div class="de-menu-footer">
-        <a class="de-menu-link" data-page="profile" href="profile"><span class="de-menu-icon">◎</span>My profile</a>
-        <a class="de-menu-link" href="../../../../data-entry"><span class="de-menu-icon">▧</span>Learning guide</a>
-      </div>
-    </nav>
-  </div>
-</div>
+<div data-de-menu data-active-page="profile"></div>
 <main class="main">
 <header class="topbar">
 <div class="top-left"><div class="breadcrumb">Data Entry Workspace / <strong>Professional Profile</strong></div></div>
@@ -136,8 +108,8 @@ textarea.field{min-height:110px;resize:vertical;line-height:1.7}
 <h1>Show clients what you can do.</h1>
 <p>Build a clear professional profile that highlights your skills, experience, tools, availability and work quality.</p>
 <div class="hero-actions">
-<a class="btn primary" href="jobs">Browse available orders →</a>
-<a class="btn secondary" href="submissions">View submissions</a>
+<a class="btn primary" href="jobs.html">Browse available orders →</a>
+<a class="btn secondary" href="submissions.html">View submissions</a>
 </div>
 </div>
 </section>
@@ -271,10 +243,10 @@ textarea.field{min-height:110px;resize:vertical;line-height:1.7}
 <section class="side-panel">
 <h3>Useful workspace links</h3>
 <div class="visibility-list">
-<div class="visibility-item"><span>↗</span><span><a href="../../../../data-entry">Data Entry learning guide</a></span></div>
-<div class="visibility-item"><span>↗</span><span><a href="jobs">Available orders</a></span></div>
-<div class="visibility-item"><span>↗</span><span><a href="submissions">Submission history</a></span></div>
-<div class="visibility-item"><span>↗</span><span><a href="earnings">Earnings and transactions</a></span></div>
+<div class="visibility-item"><span>↗</span><span><a href="/data-entry.html">Data Entry learning guide</a></span></div>
+<div class="visibility-item"><span>↗</span><span><a href="jobs.html">Available orders</a></span></div>
+<div class="visibility-item"><span>↗</span><span><a href="submissions.html">Submission history</a></span></div>
+<div class="visibility-item"><span>↗</span><span><a href="earnings.html">Earnings and transactions</a></span></div>
 </div>
 </section>
 

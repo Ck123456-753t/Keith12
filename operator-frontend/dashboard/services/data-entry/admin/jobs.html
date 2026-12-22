@@ -70,17 +70,7 @@ small{color:var(--muted)}
 <div id="app">
 <header class="top">
 <div class="brand">PRIMETASK <span>DATA ENTRY</span></div>
-<div class="de-admin-menu-wrap">
-  <button class="de-admin-menu-button" id="deAdminMenuButton" type="button" aria-label="Open Data Entry admin navigation" aria-controls="deAdminMenuPanel" aria-expanded="false"><span aria-hidden="true">☰</span><span>Admin navigation</span><span aria-hidden="true">⌄</span></button>
-  <nav class="de-admin-menu-panel" id="deAdminMenuPanel" aria-label="Data Entry admin pages" hidden>
-    <div class="de-admin-menu-group"><div class="de-admin-menu-label">Operations</div>
-      <a href="index">Overview</a><a href="jobs">Jobs</a><a href="in-progress">In progress</a><a href="submissions">Submissions</a><a href="withdrawals">Withdrawals</a>
-    </div>
-    <div class="de-admin-menu-group"><div class="de-admin-menu-label">Finance &amp; reporting</div>
-      <a href="bid-purchases">Bid purchases</a><a href="bid-packages">Bid packages</a><a href="earnings">Earnings</a><a href="transactions">Transactions</a><a href="reports">Reports</a>
-    </div>
-  </nav>
-</div>
+<div class="de-admin-menu-wrap" data-de-admin-menu data-active-page="jobs"></div>
 </header>
 
 <main>

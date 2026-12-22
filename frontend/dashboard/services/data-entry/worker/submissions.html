@@ -84,35 +84,7 @@ h1{font:800 clamp(27px,3vw,37px) Manrope;margin:13px 0 9px;letter-spacing:-1px}
 </head>
 <body>
 <div class="app">
-<div class="de-menu-bar">
-  <a class="brand" href="index" aria-label="PrimeTask Data Entry dashboard">
-    <span class="brand-mark">PT</span>
-    <span><span class="brand-name">PrimeTask</span><span class="brand-sub">Data Entry Workspace</span></span>
-  </a>
-  <div class="de-menu-wrap">
-    <button class="de-menu-button" id="deMenuButton" type="button" aria-label="Open Data Entry navigation" aria-controls="deMenuPanel" aria-expanded="false">
-      <span aria-hidden="true">☰</span><span>Workspace menu</span><span class="de-menu-chevron" aria-hidden="true">⌄</span>
-    </button>
-    <nav class="de-menu-panel" id="deMenuPanel" aria-label="Data Entry workspace navigation" hidden>
-      <div class="de-menu-group"><div class="de-menu-label">Work</div>
-        <a class="de-menu-link" data-page="index" href="index"><span class="de-menu-icon">⌂</span>Dashboard</a>
-        <a class="de-menu-link" data-page="jobs" href="jobs"><span class="de-menu-icon">▤</span>Available orders</a>
-        <a class="de-menu-link" data-page="my-jobs" href="my-jobs"><span class="de-menu-icon">◷</span>My orders</a>
-        <a class="de-menu-link" data-page="submissions" href="submissions"><span class="de-menu-icon">✓</span>Submissions</a>
-      </div>
-      <div class="de-menu-group"><div class="de-menu-label">Bids &amp; earnings</div>
-        <a class="de-menu-link" data-page="bids" href="bids"><span class="de-menu-icon">◇</span>My bids</a>
-        <a class="de-menu-link" data-page="buy-bids" href="buy-bids"><span class="de-menu-icon">＋</span>Buy bids</a>
-        <a class="de-menu-link" data-page="earnings" href="earnings"><span class="de-menu-icon">$</span>Earnings &amp; transactions</a>
-        <a class="de-menu-link" data-page="withdrawals" href="withdrawals"><span class="de-menu-icon">⇧</span>Withdrawals</a>
-      </div>
-      <div class="de-menu-footer">
-        <a class="de-menu-link" data-page="profile" href="profile"><span class="de-menu-icon">◎</span>My profile</a>
-        <a class="de-menu-link" href="../../../../data-entry"><span class="de-menu-icon">▧</span>Learning guide</a>
-      </div>
-    </nav>
-  </div>
-</div>
+<div data-de-menu data-active-page="submissions"></div>
 <main class="main">
 <header class="topbar">
 <div class="top-left"><div class="breadcrumb">Data Entry Workspace / <strong>Submissions</strong></div></div>
@@ -126,8 +98,8 @@ h1{font:800 clamp(27px,3vw,37px) Manrope;margin:13px 0 9px;letter-spacing:-1px}
 <h1>Your submissions.</h1>
 <p>Track work sent for review, see approval decisions and read feedback from the Data Entry admin.</p>
 <div class="hero-actions">
-<a class="btn primary" href="my-jobs">View my orders →</a>
-<a class="btn secondary" href="earnings">View earnings</a>
+<a class="btn primary" href="my-jobs.html">View my orders →</a>
+<a class="btn secondary" href="earnings.html">View earnings</a>
 </div>
 </div>
 </section>
@@ -335,7 +307,7 @@ function renderSubmission(submission) {
       ${info.filter === "revision" ? `
         <div class="feedback">
           <p>Changes are required. Open My Orders to revise and resubmit this work. No additional bid is charged for a requested revision.</p>
-          <a class="action primary-action" href="my-jobs">Revise submission</a>
+          <a class="action primary-action" href="my-jobs.html">Revise submission</a>
         </div>
       ` : ""}
 

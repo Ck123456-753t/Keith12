@@ -76,35 +76,7 @@ td{color:#53627a}td strong{color:var(--ink)}
 </head>
 <body>
 <div class="app">
-<div class="de-menu-bar">
-  <a class="brand" href="index" aria-label="PrimeTask Data Entry dashboard">
-    <span class="brand-mark">PT</span>
-    <span><span class="brand-name">PrimeTask</span><span class="brand-sub">Data Entry Workspace</span></span>
-  </a>
-  <div class="de-menu-wrap">
-    <button class="de-menu-button" id="deMenuButton" type="button" aria-label="Open Data Entry navigation" aria-controls="deMenuPanel" aria-expanded="false">
-      <span aria-hidden="true">☰</span><span>Workspace menu</span><span class="de-menu-chevron" aria-hidden="true">⌄</span>
-    </button>
-    <nav class="de-menu-panel" id="deMenuPanel" aria-label="Data Entry workspace navigation" hidden>
-      <div class="de-menu-group"><div class="de-menu-label">Work</div>
-        <a class="de-menu-link" data-page="index" href="index"><span class="de-menu-icon">⌂</span>Dashboard</a>
-        <a class="de-menu-link" data-page="jobs" href="jobs"><span class="de-menu-icon">▤</span>Available orders</a>
-        <a class="de-menu-link" data-page="my-jobs" href="my-jobs"><span class="de-menu-icon">◷</span>My orders</a>
-        <a class="de-menu-link" data-page="submissions" href="submissions"><span class="de-menu-icon">✓</span>Submissions</a>
-      </div>
-      <div class="de-menu-group"><div class="de-menu-label">Bids &amp; earnings</div>
-        <a class="de-menu-link" data-page="bids" href="bids"><span class="de-menu-icon">◇</span>My bids</a>
-        <a class="de-menu-link" data-page="buy-bids" href="buy-bids"><span class="de-menu-icon">＋</span>Buy bids</a>
-        <a class="de-menu-link" data-page="earnings" href="earnings"><span class="de-menu-icon">$</span>Earnings &amp; transactions</a>
-        <a class="de-menu-link" data-page="withdrawals" href="withdrawals"><span class="de-menu-icon">⇧</span>Withdrawals</a>
-      </div>
-      <div class="de-menu-footer">
-        <a class="de-menu-link" data-page="profile" href="profile"><span class="de-menu-icon">◎</span>My profile</a>
-        <a class="de-menu-link" href="../../../../data-entry"><span class="de-menu-icon">▧</span>Learning guide</a>
-      </div>
-    </nav>
-  </div>
-</div>
+<div data-de-menu data-active-page="buy-bids"></div>
 <main class="main">
 <header class="topbar">
 <div class="top-left"><div class="breadcrumb">Data Entry Workspace / <strong>Buy Bids</strong></div></div>
@@ -118,8 +90,8 @@ td{color:#53627a}td strong{color:var(--ink)}
 <h1>Get more opportunities.</h1>
 <p>Purchase bids to apply for available Data Entry orders. Package quantities and prices are set by the PrimeTask admin.</p>
 <div class="hero-actions">
-<a class="btn primary" href="jobs">Browse available orders →</a>
-<a class="btn secondary" href="bids">View my bids</a>
+<a class="btn primary" href="jobs.html">Browse available orders →</a>
+<a class="btn secondary" href="bids.html">View my bids</a>
 </div>
 </div>
 </section>
@@ -163,6 +135,83 @@ td{color:#53627a}td strong{color:var(--ink)}
 <script>
 "use strict";
 
+const packageGrid = document.getElementById("packageGrid");
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[character]);
+}
+
+function formatKes(value) {
+  const amount = Number(value);
+  if (!Number.isSafeInteger(amount) || amount < 0) return "Price unavailable";
+  return new Intl.NumberFormat("en-KE", {
+    style: "currency",
+    currency: "KES",
+    maximumFractionDigits: 0
+  }).format(amount);
+}
+
+async function loadBidPackages() {
+  const apiBase = String(window.PTW_API_BASE || "").replace(/\/+$/, "");
+  if (!apiBase) {
+    packageGrid.innerHTML = '<div class="empty">Bid packages could not load because the API is not configured. Refresh the page or contact support.</div>';
+    return;
+  }
+
+  packageGrid.innerHTML = '<div class="empty">Loading available bid packages…</div>';
+
+  try {
+    const response = await fetch(`${apiBase}/data-entry/bid-purchases/packages`, {
+      cache: "no-store",
+      credentials: "include",
+      headers: { Accept: "application/json" }
+    });
+    const result = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      const message = result.message || (response.status === 401
+        ? "Sign in to view available bid packages."
+        : response.status === 403
+          ? "Your account needs active Data Entry service access to view bid packages."
+          : `Bid packages could not be loaded (HTTP ${response.status}).`);
+      throw new Error(message);
+    }
+
+    if (result.success !== true || !Array.isArray(result.packages)) {
+      throw new Error(result.message || "The server returned an unexpected bid-package response.");
+    }
+
+    const packages = result.packages.filter(item =>
+      item && typeof item.name === "string" &&
+      Number.isSafeInteger(item.bids) && item.bids > 0 &&
+      Number.isSafeInteger(item.priceKes) && item.priceKes > 0
+    );
+
+    if (!packages.length) {
+      packageGrid.innerHTML = '<div class="empty">There are no active bid packages available right now. Please check back later.</div>';
+      return;
+    }
+
+    packageGrid.innerHTML = packages.map(item => `
+      <article class="package-card">
+        <h3>${escapeHTML(item.name)}</h3>
+        <div class="quantity">${item.bids.toLocaleString("en-US")}</div>
+        <div class="quantity-label">bids</div>
+        <div class="package-price">${escapeHTML(formatKes(item.priceKes))}</div>
+        <div class="quantity-label">One-time package price</div>
+      </article>`).join("");
+  } catch (error) {
+    console.error("Data Entry bid package loading failed:", error);
+    packageGrid.innerHTML = `<div class="empty">${escapeHTML(error.message || "Bid packages could not be loaded.")} Please refresh the page or contact support if the problem continues.</div>`;
+  }
+}
+
 async function loadWorkerIdentity(){
   if(typeof window.PTW_AUTH_API_ME!=="string")return;
   try{
@@ -183,6 +232,7 @@ async function loadWorkerIdentity(){
   }
 }
 loadWorkerIdentity();
+loadBidPackages();
 </script>
 </body>
 </html>

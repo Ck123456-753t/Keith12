@@ -81,35 +81,7 @@ h1{font:800 clamp(27px,3vw,37px) Manrope;margin:13px 0 9px;letter-spacing:-1px}
 </head>
 <body>
 <div class="app">
-<div class="de-menu-bar">
-  <a class="brand" href="index" aria-label="PrimeTask Data Entry dashboard">
-    <span class="brand-mark">PT</span>
-    <span><span class="brand-name">PrimeTask</span><span class="brand-sub">Data Entry Workspace</span></span>
-  </a>
-  <div class="de-menu-wrap">
-    <button class="de-menu-button" id="deMenuButton" type="button" aria-label="Open Data Entry navigation" aria-controls="deMenuPanel" aria-expanded="false">
-      <span aria-hidden="true">☰</span><span>Workspace menu</span><span class="de-menu-chevron" aria-hidden="true">⌄</span>
-    </button>
-    <nav class="de-menu-panel" id="deMenuPanel" aria-label="Data Entry workspace navigation" hidden>
-      <div class="de-menu-group"><div class="de-menu-label">Work</div>
-        <a class="de-menu-link" data-page="index" href="index"><span class="de-menu-icon">⌂</span>Dashboard</a>
-        <a class="de-menu-link" data-page="jobs" href="jobs"><span class="de-menu-icon">▤</span>Available orders</a>
-        <a class="de-menu-link" data-page="my-jobs" href="my-jobs"><span class="de-menu-icon">◷</span>My orders</a>
-        <a class="de-menu-link" data-page="submissions" href="submissions"><span class="de-menu-icon">✓</span>Submissions</a>
-      </div>
-      <div class="de-menu-group"><div class="de-menu-label">Bids &amp; earnings</div>
-        <a class="de-menu-link" data-page="bids" href="bids"><span class="de-menu-icon">◇</span>My bids</a>
-        <a class="de-menu-link" data-page="buy-bids" href="buy-bids"><span class="de-menu-icon">＋</span>Buy bids</a>
-        <a class="de-menu-link" data-page="earnings" href="earnings"><span class="de-menu-icon">$</span>Earnings &amp; transactions</a>
-        <a class="de-menu-link" data-page="withdrawals" href="withdrawals"><span class="de-menu-icon">⇧</span>Withdrawals</a>
-      </div>
-      <div class="de-menu-footer">
-        <a class="de-menu-link" data-page="profile" href="profile"><span class="de-menu-icon">◎</span>My profile</a>
-        <a class="de-menu-link" href="../../../../data-entry"><span class="de-menu-icon">▧</span>Learning guide</a>
-      </div>
-    </nav>
-  </div>
-</div>
+<div data-de-menu data-active-page="bids"></div>
 <main class="main">
 <header class="topbar">
 <div class="top-left"><div class="breadcrumb">Data Entry Workspace / <strong>My Bids</strong></div></div>
@@ -123,8 +95,8 @@ h1{font:800 clamp(27px,3vw,37px) Manrope;margin:13px 0 9px;letter-spacing:-1px}
 <h1>Track your bid balance.</h1>
 <p>See your available bid balance, purchases and the bids deducted when you claim orders.</p>
 <div class="hero-actions">
-<a class="btn primary" href="jobs">Browse available orders →</a>
-<a class="btn secondary" href="buy-bids">Buy more bids</a>
+<a class="btn primary" href="jobs.html">Browse available orders →</a>
+<a class="btn secondary" href="buy-bids.html">Buy more bids</a>
 </div>
 </div>
 </section>
@@ -154,7 +126,7 @@ h1{font:800 clamp(27px,3vw,37px) Manrope;margin:13px 0 9px;letter-spacing:-1px}
 <button class="tab" data-filter="admin_adjustment">Adjustments</button>
 </div>
 <section class="bid-list" id="bidList" aria-live="polite">
-<div class="empty"><div><div class="empty-icon">◇</div><strong>No bids submitted yet</strong><p>When you apply for an available order, your application and the bids spent will appear here. You can browse open orders and apply using your bid balance.</p><p><a href="jobs" style="color:#2878e8;font-weight:800">Browse available orders →</a></p></div></div>
+<div class="empty"><div><div class="empty-icon">◇</div><strong>No bids submitted yet</strong><p>When you apply for an available order, your application and the bids spent will appear here. You can browse open orders and apply using your bid balance.</p><p><a href="jobs.html" style="color:#2878e8;font-weight:800">Browse available orders →</a></p></div></div>
 </section>
 <footer class="footer">PrimeTask Workspace · Data Entry Bid Management</footer>
 </div>
@@ -231,7 +203,7 @@ function renderTransactions() {
           <p>${transactions.length
             ? "Try another search term or transaction filter."
             : "Your verified bid purchases and order-claim deductions will appear here."}</p>
-          <p><a href="jobs" style="color:#2878e8;font-weight:800">Browse available orders →</a></p>
+          <p><a href="jobs.html" style="color:#2878e8;font-weight:800">Browse available orders →</a></p>
         </div>
       </div>`;
     return;
