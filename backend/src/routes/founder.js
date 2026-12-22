@@ -23,6 +23,7 @@ const DataEntryTransaction = require("../models/DataEntryTransaction");
 const MarketingWallet = require("../models/MarketingWallet");
 const MarketingWalletTransaction = require("../models/MarketingWalletTransaction");
 const TranscriptionJob = require("../models/TranscriptionJob");
+const TranscriptionSettings = require("../models/TranscriptionSettings");
 const TranscriptionSubmission = require("../models/TranscriptionSubmission");
 const AcademicJob = require("../models/AcademicJob");
 const AcademicApplication = require("../models/AcademicApplication");
@@ -45,6 +46,7 @@ const { COOKIE_NAME, createRequireFounderAuth, csrfProtection } = require("../mi
 const deviceAccessService = require("../services/deviceAccessService");
 const { PERSISTENT_SESSION_COOKIE_MAX_AGE } = require("../services/authCookiePolicy");
 const pushOutboxWorker = require("../services/pushOutboxWorker");
+const transcriptionRotationWorker = require("../services/transcriptionJobRotationWorker");
 
 const router = express.Router();
 const requireFounderAuth = createRequireFounderAuth();
@@ -961,6 +963,84 @@ router.get("/wallets/:userId/transactions", async (req, res) => {
   } catch (error) {
     console.error("Founder wallet history failed:", error.message);
     return res.status(503).json({ success: false, message: "Wallet transaction history is temporarily unavailable." });
+  }
+});
+
+router.get("/transcription/rotation-worker", async (_req, res) => {
+  try {
+    const settings = await TranscriptionSettings.findOne({ key: "transcription" })
+      .select("rotationWorkerEnabled")
+      .lean();
+    return res.json({ success: true, enabled: settings?.rotationWorkerEnabled !== false });
+  } catch (error) {
+    console.error("Founder could not read transcription rotation state:", error.message);
+    return res.status(503).json({ success: false, message: "Could not load the rotation worker state." });
+  }
+});
+
+router.put("/transcription/rotation-worker", csrfProtection, async (req, res) => {
+  const enabled = req.body?.enabled;
+  if (typeof enabled !== "boolean") {
+    return res.status(400).json({ success: false, message: "The enabled field must be true or false." });
+  }
+
+  let activationAttempted = false;
+  try {
+    const previous = await TranscriptionSettings.findOne({ key: "transcription" })
+      .select("rotationWorkerEnabled")
+      .lean();
+    const previousEnabled = previous?.rotationWorkerEnabled !== false;
+
+    await TranscriptionSettings.findOneAndUpdate(
+      { key: "transcription" },
+      { $set: { rotationWorkerEnabled: enabled, updatedBy: req.user._id } },
+      { returnDocument: "after", upsert: true, setDefaultsOnInsert: true, runValidators: true }
+    );
+
+    if (enabled) {
+      activationAttempted = true;
+      await transcriptionRotationWorker.setTranscriptionJobRotationWorkerEnabled(true);
+    } else {
+      await transcriptionRotationWorker.setTranscriptionJobRotationWorkerEnabled(false);
+    }
+
+    const restoration = enabled ? { restoredCount: 0 } : await transcriptionRotationWorker.restoreRotationArchivedJobs();
+    await audit(req, {
+      action: "transcription.rotation-worker.update",
+      reason: enabled ? "Activated transcription job rotation" : "Deactivated transcription job rotation",
+      before: { enabled: previousEnabled },
+      after: { enabled },
+      metadata: { restoredCount: restoration.restoredCount }
+    });
+
+    return res.json({
+      success: true,
+      enabled,
+      restoredCount: restoration.restoredCount,
+      message: enabled
+        ? "Job rotation activated."
+        : `Job rotation deactivated. ${restoration.restoredCount} rotation-archived job(s) restored.`
+    });
+  } catch (error) {
+    console.error("Founder could not update transcription rotation state:", error.message);
+    if (enabled && activationAttempted) {
+      try {
+        await transcriptionRotationWorker.setTranscriptionJobRotationWorkerEnabled(false);
+        await TranscriptionSettings.findOneAndUpdate(
+          { key: "transcription" },
+          { $set: { rotationWorkerEnabled: false } },
+          { returnDocument: "after", runValidators: true }
+        );
+      } catch (rollbackError) {
+        console.error("Founder rotation activation rollback failed:", rollbackError.message);
+      }
+    }
+    return res.status(503).json({
+      success: false,
+      message: enabled
+        ? "Could not activate job rotation."
+        : "Rotation is disabled, but restoring archived jobs failed. Retry deactivation to finish restoration."
+    });
   }
 });
 

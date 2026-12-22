@@ -430,10 +430,32 @@
 
   async function renderJobs() {
     const params = new URLSearchParams({ page: state.jobsPage, limit: 20, service: state.jobsService, status: state.jobsStatus });
-    const result = await api(`/jobs?${params}`);
+    const [result, rotation] = await Promise.all([
+      api(`/jobs?${params}`),
+      api("/transcription/rotation-worker")
+    ]);
     const rows = result.data.map(job => `<tr><td><span class="strong">${esc(job.title)}</span><span class="subline">${esc(job.id)}</span></td><td>${esc(job.service.replaceAll("-", " "))}</td><td>${badge(job.status)}</td><td>${esc(name(job.assignedMember))}</td><td>${number(job.submissionCount)}</td><td>${date(job.deadline)}</td><td>${date(job.createdAt)}</td></tr>`).join("");
-    content.innerHTML = `${pageHead("Global work monitor", "Read-only view across transcription, academic writing, note-taking, and data entry records.")}
+    content.innerHTML = `${pageHead("Global work monitor", "Monitor transcription, academic writing, note-taking, and data entry records; manage transcription job rotation.")}
+      ${panel("Transcription worker rotation", `<div class="toolbar"><span>${rotation.enabled ? badge("active") : badge("inactive")} ${rotation.enabled ? "Eligible transcription jobs rotate automatically." : "Automatic transcription job rotation is paused."}</span><button class="button ${rotation.enabled ? "" : "button-primary"}" id="rotationWorkerToggle" type="button">${rotation.enabled ? "Deactivate rotation" : "Activate rotation"}</button></div><p class="muted">Deactivating rotation restores eligible jobs currently archived by rotation.</p>`, "Founder control")}
       ${panel("Jobs and submissions", `<div class="toolbar"><select id="jobService"><option value="">All services</option>${["transcription", "academic-writing", "note-taking", "data-entry"].map(service => `<option value="${service}" ${state.jobsService === service ? "selected" : ""}>${service.replaceAll("-", " ")}</option>`).join("")}</select><input id="jobStatus" placeholder="Exact workflow status" value="${esc(state.jobsStatus)}"><button class="button button-primary" id="jobApply">Apply filters</button><button class="button" id="jobRefresh">Refresh</button></div>${table(["Job", "Service", "Status", "Assigned member", "Submissions", "Deadline", "Uploaded"], rows, "No jobs match these filters.")}${pagination(result.pagination.page, result.pagination.pages, "jobs")}`, `${number(result.pagination.total)} records`)}`;
+    $("#rotationWorkerToggle").onclick = async event => {
+      const button = event.currentTarget;
+      if (button.disabled) return;
+      const nextEnabled = !rotation.enabled;
+      const confirmation = nextEnabled
+        ? "Activate automatic transcription job rotation?"
+        : "Deactivate rotation and restore eligible jobs archived by rotation?";
+      if (!window.confirm(confirmation)) return;
+      button.disabled = true;
+      try {
+        const updated = await api("/transcription/rotation-worker", { method: "PUT", body: { enabled: nextEnabled } });
+        toast(updated.message || "Transcription rotation setting saved.");
+        await renderJobs();
+      } catch (error) {
+        toast(error.message);
+        button.disabled = false;
+      }
+    };
     $("#jobApply").onclick = () => { state.jobsService = $("#jobService").value; state.jobsStatus = $("#jobStatus").value.trim(); state.jobsPage = 1; render().catch(showError); };
     $("#jobRefresh").onclick = () => render().catch(showError);
   }

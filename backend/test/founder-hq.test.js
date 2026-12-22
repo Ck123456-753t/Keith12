@@ -26,6 +26,8 @@ const securityEventChain = require("../src/services/securityEventChainService");
 const mongoose = require("mongoose");
 const Membership = require("../src/models/Membership");
 const PlatformAnnouncement = require("../src/models/PlatformAnnouncement");
+const TranscriptionSettings = require("../src/models/TranscriptionSettings");
+const transcriptionRotationWorker = require("../src/services/transcriptionJobRotationWorker");
 const founderRoutes = require("../src/routes/founder");
 
 const founderId = "507f1f77bcf86cd799439011";
@@ -43,6 +45,10 @@ const originals = {
   auditCountDocuments: FounderAudit.countDocuments,
   securityEventFind: SecurityEvent.find,
   announcementFindByIdAndUpdate: PlatformAnnouncement.findByIdAndUpdate,
+  transcriptionSettingsFindOne: TranscriptionSettings.findOne,
+  transcriptionSettingsFindOneAndUpdate: TranscriptionSettings.findOneAndUpdate,
+  setRotationWorkerEnabled: transcriptionRotationWorker.setTranscriptionJobRotationWorkerEnabled,
+  restoreRotationArchivedJobs: transcriptionRotationWorker.restoreRotationArchivedJobs,
   transferFind: DeviceTransferRequest.find,
   transferFindById: DeviceTransferRequest.findById,
   registrationFindById: DeviceRegistration.findById,
@@ -91,6 +97,9 @@ let securityEventsForRead;
 let announcementRecord;
 let announcementUpdateFilter;
 let announcementUpdate;
+let rotationWorkerEnabled;
+let rotationWorkerCalls;
+let rotationRestoredCount;
 
 function tokenFor({ issuer = "primetask-founder-hq", audience = "primetask-founder-hq" } = {}) {
   return jwt.sign({ sub: founderId, sv: 0, jti: "founder-session-test-id" }, process.env.JWT_SECRET, {
@@ -150,6 +159,24 @@ beforeEach(() => {
   };
   announcementUpdateFilter = null;
   announcementUpdate = null;
+  rotationWorkerEnabled = null;
+  rotationWorkerCalls = [];
+  rotationRestoredCount = 3;
+  TranscriptionSettings.findOne = () => ({
+    select() { return this; },
+    lean: async () => rotationWorkerEnabled === null ? null : { rotationWorkerEnabled }
+  });
+  TranscriptionSettings.findOneAndUpdate = async (_filter, update) => {
+    if (typeof update.$set?.rotationWorkerEnabled === "boolean") {
+      rotationWorkerEnabled = update.$set.rotationWorkerEnabled;
+    }
+    return { rotationWorkerEnabled };
+  };
+  transcriptionRotationWorker.setTranscriptionJobRotationWorkerEnabled = async enabled => {
+    rotationWorkerCalls.push(enabled);
+    return { enabled };
+  };
+  transcriptionRotationWorker.restoreRotationArchivedJobs = async () => ({ restoredCount: rotationRestoredCount });
   PlatformAnnouncement.findByIdAndUpdate = async (id, update) => {
     announcementUpdateFilter = String(id);
     announcementUpdate = update;
@@ -284,6 +311,10 @@ afterEach(() => {
   FounderAudit.countDocuments = originals.auditCountDocuments;
   SecurityEvent.find = originals.securityEventFind;
   PlatformAnnouncement.findByIdAndUpdate = originals.announcementFindByIdAndUpdate;
+  TranscriptionSettings.findOne = originals.transcriptionSettingsFindOne;
+  TranscriptionSettings.findOneAndUpdate = originals.transcriptionSettingsFindOneAndUpdate;
+  transcriptionRotationWorker.setTranscriptionJobRotationWorkerEnabled = originals.setRotationWorkerEnabled;
+  transcriptionRotationWorker.restoreRotationArchivedJobs = originals.restoreRotationArchivedJobs;
   DeviceTransferRequest.find = originals.transferFind;
   DeviceTransferRequest.findById = originals.transferFindById;
   DeviceRegistration.findById = originals.registrationFindById;
@@ -370,6 +401,41 @@ test("announcement delete returns not found when the announcement does not exist
   assert.equal(response.status, 404);
   assert.equal(body.success, false);
   assert.equal(capturedAudits.length, 0);
+});
+
+test("Founder can read and control transcription worker rotation with CSRF and audit", async () => {
+  const initial = await request("/transcription/rotation-worker");
+  assert.equal(initial.response.status, 200);
+  assert.equal(initial.body.enabled, true);
+
+  const invalid = await request("/transcription/rotation-worker", {
+    method: "PUT", body: { enabled: "false" }
+  });
+  assert.equal(invalid.response.status, 400);
+
+  const noCsrf = await request("/transcription/rotation-worker", {
+    method: "PUT", body: { enabled: false }, csrf: false
+  });
+  assert.equal(noCsrf.response.status, 403);
+
+  const activated = await request("/transcription/rotation-worker", {
+    method: "PUT", body: { enabled: true }
+  });
+  assert.equal(activated.response.status, 200);
+  assert.equal(activated.body.enabled, true);
+  assert.deepEqual(rotationWorkerCalls, [true]);
+
+  const deactivated = await request("/transcription/rotation-worker", {
+    method: "PUT", body: { enabled: false }
+  });
+  assert.equal(deactivated.response.status, 200);
+  assert.equal(deactivated.body.enabled, false);
+  assert.equal(deactivated.body.restoredCount, rotationRestoredCount);
+  assert.deepEqual(rotationWorkerCalls, [true, false]);
+  assert.equal(capturedAudits.length, 2);
+  assert.equal(capturedAudits[0].action, "transcription.rotation-worker.update");
+  assert.equal(capturedAudits[0].after.enabled, true);
+  assert.equal(capturedAudits[1].after.enabled, false);
 });
 
 test("Founder profile returns identity and updates only editable profile fields", async () => {
