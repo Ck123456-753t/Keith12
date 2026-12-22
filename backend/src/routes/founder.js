@@ -674,7 +674,7 @@ router.get("/users", async (req, res) => {
       if (safeId(query)) filter.$or.push({ _id: query });
     }
     const [users, total] = await Promise.all([
-      User.find(filter).select("firstName lastName username email phone role status selectedService referredBy lastLoginAt createdAt").populate("referredBy", "firstName lastName username").sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).lean(),
+      User.find(filter).select("firstName lastName username email phone profilePictureUrl role status selectedService referredBy lastLoginAt createdAt").populate("referredBy", "firstName lastName username").sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).lean(),
       User.countDocuments(filter)
     ]);
     const ids = users.map(user => user._id);
@@ -688,7 +688,7 @@ router.get("/users", async (req, res) => {
     const data = users.map(user => ({
       id: String(user._id), firstName: user.firstName, lastName: user.lastName,
       fullName: [user.firstName, user.lastName].filter(Boolean).join(" "),
-      username: user.username, email: user.email, phone: user.phone, status: user.status,
+      username: user.username, email: user.email, phone: user.phone, profilePictureUrl: user.profilePictureUrl || null, status: user.status,
       service: user.selectedService || null,
       upline: user.referredBy ? { id: String(user.referredBy._id), username: user.referredBy.username, name: [user.referredBy.firstName, user.referredBy.lastName].filter(Boolean).join(" ") } : null,
       lastLoginAt: user.lastLoginAt || null, registeredAt: user.createdAt,

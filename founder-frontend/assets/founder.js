@@ -14,6 +14,10 @@
   const money = cents => `$${(Number(cents || 0) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const date = value => value ? new Date(value).toLocaleString() : "—";
   const name = user => user ? ([user.firstName, user.lastName].filter(Boolean).join(" ") || user.username || "Member") : "—";
+  const memberAvatar = user => {
+    const initials = (user.fullName || user.username || "M").trim().slice(0, 1).toUpperCase();
+    return `<span class="member-avatar" aria-hidden="true"><span>${esc(initials)}</span>${user.profilePictureUrl ? `<img src="${esc(user.profilePictureUrl)}" alt="" loading="lazy">` : ""}</span>`;
+  };
   const badge = value => `<span class="badge ${esc(String(value || "unknown").toLowerCase().replace(/[^a-z0-9-]/g, "-"))}">${esc(value || "unknown")}</span>`;
 
   async function api(path, options = {}) {
@@ -122,10 +126,14 @@
       const membership = user.membership
         ? `${badge(user.membership.status)}<span class="subline">${esc(user.membership.planKey || "Membership")}</span>`
         : `<span class="muted">No record</span>`;
-      return `<tr><td><span class="strong">${esc(user.fullName)}</span><span class="subline">@${esc(user.username)} · ${esc(user.email)}</span></td><td>${badge(user.status)}</td><td>${membership}</td><td>${number(user.minutes.availableMinutes)} min</td><td>${esc(user.upline?.username || "—")}</td><td>${date(user.registeredAt)}</td><td><button class="inline-link" data-member="${esc(user.id)}">Inspect →</button><button class="button button-small" data-member-status="${esc(user.id)}" data-status="${nextStatus}" data-name="${esc(user.fullName)}">${actionLabel}</button></td></tr>`;
+      return `<tr><td><div class="member-identity">${memberAvatar(user)}<div><span class="strong">${esc(user.fullName)}</span><span class="subline">@${esc(user.username)} · ${esc(user.email)}</span></div></div></td><td>${badge(user.status)}</td><td>${membership}</td><td>${number(user.minutes.availableMinutes)} min</td><td>${esc(user.upline?.username || "—")}</td><td>${date(user.registeredAt)}</td><td><button class="inline-link" data-member="${esc(user.id)}">Inspect →</button><button class="button button-small" data-member-status="${esc(user.id)}" data-status="${nextStatus}" data-name="${esc(user.fullName)}">${actionLabel}</button></td></tr>`;
     }).join("");
     content.innerHTML = `${pageHead("People & membership", "Account access and membership are separate: suspend or reactivate sign-in without granting, renewing, or removing a membership.")}
       ${panel("Member directory", `<div class="toolbar"><input id="memberSearch" type="search" placeholder="Search name, username, email or ID" value="${esc(state.membersQuery)}"><select id="memberStatus"><option value="">All account statuses</option>${["active", "inactive", "suspended"].map(status => `<option value="${status}" ${state.membersStatus === status ? "selected" : ""}>${status}</option>`).join("")}</select><button class="button button-primary" id="memberApply">Search members</button></div>${table(["Member", "Account access", "Membership record", "Minutes", "Upline", "Joined", "Profile / access"], rows, "No members match these filters.")}${pagination(result.pagination.page, result.pagination.pages, "members")}`, `${number(result.pagination.total)} members`)}`;
+    content.querySelectorAll(".member-avatar img").forEach(image => {
+      image.addEventListener("error", () => image.remove(), { once: true });
+      if (image.complete && image.naturalWidth === 0) image.remove();
+    });
     $("#memberApply").onclick = () => { state.membersQuery = $("#memberSearch").value.trim(); state.membersStatus = $("#memberStatus").value; state.membersPage = 1; render().catch(showError); };
     content.querySelectorAll("[data-member]").forEach(button => button.addEventListener("click", () => renderMember(button.dataset.member)));
     content.querySelectorAll("[data-member-status]").forEach(button => button.addEventListener("click", () => {
