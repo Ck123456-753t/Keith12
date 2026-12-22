@@ -326,11 +326,11 @@
       .bottom-banner { align-items: flex-start; flex-direction: column; }
     }
 
-    /* Clean yellow-and-white workspace theme. */
+    /* Dashboard v2: horizontal workspace navigation and a task-first layout. */
     :root {
       --navy: #ffffff;
       --navy-2: #fff8dc;
-      --blue: #9a6b00;
+      --blue: #8b6500;
       --blue-light: #fff5c4;
       --orange: #f4c542;
       --ink: #292719;
@@ -340,72 +340,208 @@
       --page: #faf9f4;
       --shadow: 0 12px 35px rgba(69, 57, 15, .06);
     }
+    [hidden] { display: none !important; }
     body { background: var(--page); }
+    .app { display: block; min-height: 100vh; }
     .sidebar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      width: 100%;
+      height: auto;
+      min-height: 72px;
+      padding: 10px clamp(18px, 4vw, 56px);
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: clamp(20px, 4vw, 55px);
       color: var(--ink);
-      border-right: 1px solid var(--line);
-      box-shadow: 8px 0 24px rgba(69, 57, 15, .035);
+      background: rgba(255,255,255,.96);
+      border-bottom: 1px solid var(--line);
+      box-shadow: 0 5px 20px rgba(69,57,15,.035);
+      backdrop-filter: blur(14px);
     }
+    .brand { flex: 0 0 auto; padding: 0; gap: 10px; }
     .brand-mark {
+      width: 39px; height: 39px; border-radius: 12px;
       color: #3b300c;
       background: linear-gradient(145deg, #ffe47c, #f4c542);
-      box-shadow: 0 7px 20px rgba(198, 151, 13, .2);
+      box-shadow: 0 5px 14px rgba(198,151,13,.18);
     }
-    .brand-sub, .help-card p { color: #817b68; }
-    .nav-label { color: #928b75; }
-    .nav-link { color: #645f50; }
+    .brand-name { color: var(--ink); }
+    .brand-sub { color: #817b68; }
+    .nav-label, .sidebar-bottom { display: none; }
+    .sidebar > .nav-list { display: flex; align-items: center; gap: 5px; }
+    .sidebar > .nav-list[aria-label="Account navigation"] { margin-left: auto; }
+    .nav-link {
+      min-height: 40px;
+      padding: 0 12px;
+      gap: 8px;
+      border-radius: 10px;
+      color: #645f50;
+      white-space: nowrap;
+      font-size: 12px;
+    }
     .nav-link:hover { background: #fff8dc; color: #3b300c; }
-    .nav-link.active {
-      color: #3b300c;
-      background: #ffed9e;
-      box-shadow: inset 3px 0 #e2ad16;
+    .nav-link.active { color: #3b300c; background: #ffed9e; box-shadow: none; }
+    .nav-icon { width: auto; font-size: 15px; }
+    .main { width: min(1240px, 100%); margin: 0 auto; }
+    .topbar {
+      height: 63px;
+      padding: 0 clamp(20px, 4vw, 56px);
+      background: transparent;
+      border: 0;
+      position: static;
+      backdrop-filter: none;
     }
-    .help-card { border-color: #eee5c7; background: #fffdf5; }
-    .help-card a { color: #8b6500; }
-    .topbar { background: rgba(255, 255, 255, .94); }
+    .top-left { gap: 11px; }
+    .menu-toggle { color: var(--ink); }
+    .breadcrumb { font-size: 11px; }
     .secure-label { color: var(--muted); }
     .avatar { background: #fff1b8; color: #765600; }
-    .menu-toggle { color: var(--ink); }
-    .hero {
-      min-height: 245px;
-      color: var(--ink);
-      background: linear-gradient(115deg, #fff6ca 0%, #fffdf5 68%, #ffffff 100%);
+    .content { max-width: none; padding: 12px clamp(20px, 4vw, 56px) 42px; }
+    .welcome-row {
+      min-height: 195px;
+      padding: clamp(24px, 4vw, 42px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 28px;
+      position: relative;
+      overflow: hidden;
       border: 1px solid #f0e4b8;
-      box-shadow: 0 16px 35px rgba(69, 57, 15, .07);
+      border-radius: 22px;
+      background: linear-gradient(112deg, #fff5c8 0%, #fffdf5 62%, #fff 100%);
+      box-shadow: 0 14px 32px rgba(69,57,15,.055);
     }
-    .hero::after { border-color: #d9b63833; box-shadow: 0 0 0 35px #d9b6380d, 0 0 0 75px #d9b63808; }
-    .eyebrow { color: #806000; }
-    .hero p { color: #6e6857; }
-    .btn-primary { color: #332707; background: #f4c542; }
+    .welcome-row::after {
+      content: "";
+      width: 230px; height: 230px;
+      position: absolute; right: 19%; top: -145px;
+      border: 1px solid #d9b63836; border-radius: 50%;
+      box-shadow: 0 0 0 30px #d9b6380d, 0 0 0 62px #d9b63808;
+      pointer-events: none;
+    }
+    .welcome-copy, .welcome-actions { position: relative; z-index: 1; }
+    .eyebrow {
+      color: #806000; font-size: 10px; font-weight: 800;
+      letter-spacing: 1.7px; text-transform: uppercase;
+    }
+    h1 {
+      margin: 10px 0 8px;
+      color: var(--ink);
+      font: 800 clamp(27px, 3.2vw, 38px)/1.15 Manrope, sans-serif;
+      letter-spacing: -1.2px;
+    }
+    .welcome-copy p { max-width: 565px; margin: 0; color: #6e6857; font-size: 13px; line-height: 1.7; }
+    .welcome-actions { display: grid; justify-items: start; gap: 11px; flex: 0 0 auto; }
+    .btn {
+      min-height: 45px; padding: 0 18px; border-radius: 12px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+      font-size: 12px; font-weight: 800;
+    }
+    .btn-primary { color: #332707; background: #f4c542; box-shadow: 0 7px 17px #d4a51d36; }
     .btn-primary:hover { background: #ffda62; }
-    .btn-ghost { border-color: #d9c77f; color: #55450d; background: #ffffffa8; }
-    .section-link { color: #806000; background: #fff3c0; }
-    .stat-card, .panel { border-color: var(--line); box-shadow: var(--shadow); }
-    .stat-icon, .step-number { background: #fff3c0; color: #806000; }
-    .activity-status {
-      color: #725500;
-      background: #fff3c0;
-      border-radius: 999px;
-      padding: 5px 9px;
+    .welcome-hint { color: #79715a; font-size: 10px; }
+    .overview-heading {
+      margin: 28px 0 13px;
+      display: flex; align-items: end; justify-content: space-between; gap: 14px;
     }
+    .overview-heading h2 { margin: 0; font: 800 16px Manrope,sans-serif; letter-spacing: -.3px; }
+    .overview-heading p { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
+    .section-link { color: #806000; background: #fff3c0; padding: 9px 12px; border-radius: 9px; font-size: 10px; font-weight: 800; white-space: nowrap; }
+    .stats { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
+    .stat-card {
+      min-height: 135px;
+      position: relative;
+      padding: 17px 18px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: #fff;
+      box-shadow: 0 6px 20px rgba(69,57,15,.035);
+    }
+    .stat-top { justify-content: flex-start; }
+    .stat-icon { width: 34px; height: 34px; border-radius: 10px; background: #fff3c0; color: #806000; }
+    .stat-card:nth-child(2) .stat-icon, .stat-card:nth-child(3) .stat-icon, .stat-card:nth-child(4) .stat-icon { background: #fff3c0; color: #806000; }
+    .stat-label { margin-top: 12px; color: #777363; font-size: 10px; }
+    .stat-value { margin-top: 4px; color: var(--ink); font-size: 23px; }
+    .stat-note { color: #928b75; font-size: 9px; }
+    .lower-grid { grid-template-columns: minmax(0,1.5fr) minmax(245px,.78fr); gap: 14px; margin-top: 17px; }
+    .panel { padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: white; box-shadow: 0 6px 20px rgba(69,57,15,.035); }
+    .panel-head { padding-bottom: 13px; border-bottom: 1px solid #f1eee5; }
+    .panel-head h3 { font-size: 13px; }
+    .activity-status { color: #725500 !important; background: #fff3c0; border-radius: 999px; padding: 5px 9px; font-size: 9px !important; }
     .empty-icon { background: #fff7d8; color: #927000; }
-    .bottom-banner { background: linear-gradient(105deg, #fff3bc, #fffdf5); border: 1px solid #f0e4b8; }
-    .bottom-banner a { color: #806000; }
+    .empty-state { min-height: 160px; }
     .activity-retry {
-      margin-top: 12px;
-      min-height: 36px;
-      padding: 0 13px;
-      border: 1px solid #ddc46c;
-      border-radius: 9px;
-      background: #fff8dc;
-      color: #59440a;
-      font-size: 11px;
-      font-weight: 800;
-      cursor: pointer;
+      margin-top: 12px; min-height: 36px; padding: 0 13px;
+      border: 1px solid #ddc46c; border-radius: 9px;
+      background: #fff8dc; color: #59440a;
+      font-size: 11px; font-weight: 800; cursor: pointer;
     }
     .activity-retry:hover { background: #ffefad; }
     .activity-retry:disabled { opacity: .6; cursor: wait; }
-    [hidden] { display: none !important; }
+    .quick-actions { display: grid; gap: 8px; margin-top: 14px; }
+    .quick-action {
+      min-height: 57px; padding: 10px 12px;
+      display: flex; align-items: center; gap: 11px;
+      border: 1px solid #f0ede3; border-radius: 11px;
+      transition: background .18s ease, border-color .18s ease, transform .18s ease;
+    }
+    .quick-action:hover { transform: translateY(-1px); background: #fffdf4; border-color: #e8d995; }
+    .quick-action-icon {
+      width: 34px; height: 34px; flex: 0 0 34px;
+      display: grid; place-items: center; border-radius: 10px;
+      color: #806000; background: #fff3c0; font-size: 15px;
+    }
+    .quick-action-copy { min-width: 0; display: grid; gap: 3px; }
+    .quick-action-copy strong { font-size: 10px; }
+    .quick-action-copy small { color: var(--muted); font-size: 9px; }
+    .quick-action-arrow { margin-left: auto; color: #9a833c; font-size: 15px; }
+    .guide-banner {
+      margin-top: 14px; padding: 17px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 18px;
+      border: 1px solid #f0e4b8; border-radius: 15px;
+      background: linear-gradient(105deg,#fff3bc,#fffdf5);
+    }
+    .guide-banner strong { font: 800 12px Manrope,sans-serif; }
+    .guide-banner p { margin: 5px 0 0; color: #716a58; font-size: 10px; line-height: 1.6; }
+    .guide-banner a { flex: 0 0 auto; color: #806000; font-size: 10px; font-weight: 800; }
+    .footer { padding-top: 22px; color: #999381; }
+    @media (max-width: 1050px) {
+      .sidebar { gap: 18px; padding-inline: 20px; }
+      .sidebar > .nav-list { gap: 2px; }
+      .nav-link { padding-inline: 9px; font-size: 11px; }
+      .content { padding-inline: 24px; }
+      .topbar { padding-inline: 24px; }
+    }
+    @media (max-width: 980px) {
+      .sidebar { position: sticky; top: 0; width: 100%; height: auto; min-height: 64px; padding: 10px 18px; justify-content: space-between; flex-wrap: wrap; transform: none; }
+      .sidebar > .nav-list { display: none; width: 100%; margin: 0 !important; align-items: stretch; flex-direction: column; }
+      .sidebar.open > .nav-list { display: flex; }
+      .sidebar.open { padding-bottom: 14px; }
+      .sidebar > .nav-list[aria-label="Workspace navigation"] { order: 2; }
+      .sidebar > .nav-list[aria-label="Finance navigation"] { order: 3; }
+      .sidebar > .nav-list[aria-label="Account navigation"] { order: 4; }
+      .nav-link { min-height: 42px; padding-inline: 12px; font-size: 12px; }
+      .menu-toggle { display: inline-grid; place-items: center; }
+      .topbar { height: 56px; padding-inline: 19px; }
+      .secure-label { display: none; }
+      .content { padding: 8px 18px 32px; }
+      .welcome-row { min-height: 0; padding: 25px 21px; align-items: flex-start; flex-direction: column; gap: 19px; }
+      .welcome-row::after { right: -85px; top: -135px; }
+      .welcome-actions { width: 100%; display: flex; align-items: center; flex-wrap: wrap; }
+      .stats { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+      .stat-card { min-height: 124px; padding: 14px; }
+      .lower-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 420px) {
+      .breadcrumb { font-size: 10px; }
+      .avatar { width: 34px; height: 34px; }
+      .stats { gap: 8px; }
+      .stat-note { line-height: 1.4; }
+      .guide-banner { align-items: flex-start; flex-direction: column; }
+    }
   </style>
 <link rel="icon" type="image/svg+xml" href="/assets/primetask-logo.svg">
 </head>
@@ -421,7 +557,7 @@
       </a>
 
       <div class="nav-label">Workspace</div>
-      <nav class="nav-list" aria-label="Data Entry navigation">
+      <nav class="nav-list" aria-label="Workspace navigation">
         <a class="nav-link active" href="index"><span class="nav-icon">⌂</span>Dashboard</a>
         <a class="nav-link" href="jobs"><span class="nav-icon">▤</span>Available Jobs</a>
         <a class="nav-link" href="my-jobs"><span class="nav-icon">◷</span>My Jobs</a>
@@ -462,24 +598,24 @@
       </header>
 
       <div class="content">
-        <section class="hero">
-          <div class="hero-content">
-            <div class="eyebrow">Your workspace starts here</div>
+        <section class="welcome-row">
+          <div class="welcome-copy">
+            <div class="eyebrow">Your Data Entry workspace</div>
             <h1>Welcome back<span id="welcomeName">, Worker</span>.</h1>
-            <p>Find available data entry assignments, keep track of your active work and follow your submissions from one organized workspace.</p>
-            <div class="hero-actions">
-              <a class="btn btn-primary" href="jobs">Explore available jobs <span>→</span></a>
-              <a class="btn btn-ghost" href="my-jobs">View my jobs</a>
-            </div>
+            <p>Pick up where you left off, check your current workload, or find your next assignment.</p>
+          </div>
+          <div class="welcome-actions">
+            <a class="btn btn-primary" href="jobs">Browse available jobs <span aria-hidden="true">→</span></a>
+            <span class="welcome-hint">Choose work that fits your schedule</span>
           </div>
         </section>
 
-        <div class="section-heading">
+        <div class="overview-heading">
           <div>
-            <h2>Workspace overview</h2>
-            <p>Your Data Entry activity at a glance.</p>
+            <h2>Your work at a glance</h2>
+            <p>Live totals from your Data Entry workspace.</p>
           </div>
-          <span class="section-link">Worker account</span>
+          <a class="section-link" href="my-jobs">Open my jobs <span aria-hidden="true">→</span></a>
         </div>
 
         <section class="stats" aria-label="Workspace statistics">
@@ -510,7 +646,7 @@
         </section>
 
         <div class="lower-grid">
-          <section class="panel">
+          <section class="panel activity-panel">
             <div class="panel-head">
               <h3>Recent workspace activity</h3>
               <span id="activityStatus" role="status" aria-live="polite">Loading activity…</span>
@@ -524,33 +660,37 @@
             <div class="activity-list" id="activityList" hidden></div>
           </section>
 
-          <section class="panel">
+          <section class="panel next-actions-panel">
             <div class="panel-head">
-              <h3>Getting started</h3>
-              <span>Quick guide</span>
+              <h3>Make your next move</h3>
+              <span>Shortcuts</span>
             </div>
-            <div class="steps">
-              <div class="step">
-                <span class="step-number">01</span>
-                <div><strong>Explore assignments</strong><p>Review available jobs and their requirements before claiming.</p></div>
-              </div>
-              <div class="step">
-                <span class="step-number">02</span>
-                <div><strong>Complete your work</strong><p>Follow the job instructions and submission requirements.</p></div>
-              </div>
-              <div class="step">
-                <span class="step-number">03</span>
-                <div><strong>Submit for review</strong><p>Track the review status of your completed assignment.</p></div>
-              </div>
-              <div class="step">
-                <span class="step-number">04</span>
-                <div><strong>Track your earnings</strong><p>Approved Data Entry work is recorded in its separate earnings ledger.</p></div>
-              </div>
+            <div class="quick-actions">
+              <a class="quick-action" href="jobs">
+                <span class="quick-action-icon" aria-hidden="true">▤</span>
+                <span class="quick-action-copy"><strong>Find a new assignment</strong><small>Review available jobs and requirements</small></span>
+                <span class="quick-action-arrow" aria-hidden="true">→</span>
+              </a>
+              <a class="quick-action" href="my-jobs">
+                <span class="quick-action-icon" aria-hidden="true">◷</span>
+                <span class="quick-action-copy"><strong>Continue active work</strong><small>Open your current assignments</small></span>
+                <span class="quick-action-arrow" aria-hidden="true">→</span>
+              </a>
+              <a class="quick-action" href="submissions">
+                <span class="quick-action-icon" aria-hidden="true">✓</span>
+                <span class="quick-action-copy"><strong>Check a submission</strong><small>See review status and feedback</small></span>
+                <span class="quick-action-arrow" aria-hidden="true">→</span>
+              </a>
+              <a class="quick-action" href="earnings">
+                <span class="quick-action-icon" aria-hidden="true">$</span>
+                <span class="quick-action-copy"><strong>View Data Entry earnings</strong><small>Open your earnings ledger</small></span>
+                <span class="quick-action-arrow" aria-hidden="true">→</span>
+              </a>
             </div>
           </section>
         </div>
 
-        <section class="bottom-banner">
+        <section class="guide-banner">
           <div>
             <strong>Build accuracy into every assignment.</strong>
             <p>Use the Data Entry learning guide to review workflows, practice with sample datasets and improve quality control.</p>
@@ -579,13 +719,14 @@
 
     document.addEventListener("click", (event) => {
       if (
-        window.innerWidth <= 760 &&
+        window.innerWidth <= 980 &&
         sidebar.classList.contains("open") &&
         !sidebar.contains(event.target) &&
         !menuToggle.contains(event.target)
       ) {
         sidebar.classList.remove("open");
         menuToggle.setAttribute("aria-expanded", "false");
+        menuToggle.setAttribute("aria-label", "Open navigation");
         menuToggle.textContent = "☰";
       }
     });
