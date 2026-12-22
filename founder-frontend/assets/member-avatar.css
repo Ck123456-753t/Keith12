@@ -30,3 +30,32 @@
   height: 100%;
   object-fit: cover;
 }
+
+.member-profile-summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.member-profile-summary .member-avatar {
+  flex-basis: 64px;
+  width: 64px;
+  height: 64px;
+  font-size: 22px;
+}
+
+.member-profile-summary > div {
+  display: grid;
+  gap: 4px;
+}
+
+.member-profile-summary > div strong {
+  color: var(--navy);
+  font-size: 16px;
+}
+
+.member-profile-summary > div span {
+  color: var(--muted);
+  font-size: 12px;
+}

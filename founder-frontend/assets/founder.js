@@ -18,6 +18,12 @@
     const initials = (user.fullName || user.username || "M").trim().slice(0, 1).toUpperCase();
     return `<span class="member-avatar" aria-hidden="true"><span>${esc(initials)}</span>${user.profilePictureUrl ? `<img src="${esc(user.profilePictureUrl)}" alt="" loading="lazy">` : ""}</span>`;
   };
+  function watchMemberAvatarImages() {
+    content.querySelectorAll(".member-avatar img").forEach(image => {
+      image.addEventListener("error", () => image.remove(), { once: true });
+      if (image.complete && image.naturalWidth === 0) image.remove();
+    });
+  }
   const badge = value => `<span class="badge ${esc(String(value || "unknown").toLowerCase().replace(/[^a-z0-9-]/g, "-"))}">${esc(value || "unknown")}</span>`;
 
   async function api(path, options = {}) {
@@ -130,10 +136,7 @@
     }).join("");
     content.innerHTML = `${pageHead("People & membership", "Account access and membership are separate: suspend or reactivate sign-in without granting, renewing, or removing a membership.")}
       ${panel("Member directory", `<div class="toolbar"><input id="memberSearch" type="search" placeholder="Search name, username, email or ID" value="${esc(state.membersQuery)}"><select id="memberStatus"><option value="">All account statuses</option>${["active", "inactive", "suspended"].map(status => `<option value="${status}" ${state.membersStatus === status ? "selected" : ""}>${status}</option>`).join("")}</select><button class="button button-primary" id="memberApply">Search members</button></div>${table(["Member", "Account access", "Membership record", "Minutes", "Upline", "Joined", "Profile / access"], rows, "No members match these filters.")}${pagination(result.pagination.page, result.pagination.pages, "members")}`, `${number(result.pagination.total)} members`)}`;
-    content.querySelectorAll(".member-avatar img").forEach(image => {
-      image.addEventListener("error", () => image.remove(), { once: true });
-      if (image.complete && image.naturalWidth === 0) image.remove();
-    });
+    watchMemberAvatarImages();
     $("#memberApply").onclick = () => { state.membersQuery = $("#memberSearch").value.trim(); state.membersStatus = $("#memberStatus").value; state.membersPage = 1; render().catch(showError); };
     content.querySelectorAll("[data-member]").forEach(button => button.addEventListener("click", () => renderMember(button.dataset.member)));
     content.querySelectorAll("[data-member-status]").forEach(button => button.addEventListener("click", () => {
@@ -273,7 +276,7 @@
     content.innerHTML = `<div class="loading-state">Loading member profile…</div>`;
     const result = await api(`/users/${encodeURIComponent(id)}`);
     const member = result.member;
-    const detailRows = `<div class="profile-grid">
+    const detailRows = `<div class="member-profile-summary">${memberAvatar(member)}<div><strong>${esc(name(member))}</strong><span>@${esc(member.username)}</span></div></div><div class="profile-grid">
       <div class="profile-item"><small>Account status</small><strong>${badge(member.status)}</strong></div><div class="profile-item"><small>Member ID</small><strong>${esc(member.id)}</strong></div>
       <div class="profile-item"><small>Email</small><strong>${esc(member.email)}</strong></div><div class="profile-item"><small>Phone</small><strong>${esc(member.phone || "—")}</strong></div>
       <div class="profile-item"><small>Registration date</small><strong>${date(member.registeredAt)}</strong></div><div class="profile-item"><small>Last login</small><strong>${date(member.lastLoginAt)}</strong></div>
@@ -289,6 +292,7 @@
       ${panel("Account profile", detailRows)}${panel("Recorded work activity", `<div class="profile-grid">${jobCounts}</div>`, "Submission/application counts across services")}
       ${panel("Referral relationships", `<p class="muted">Current upline: <strong>${esc(member.upline?.username || "None")}</strong> · Downline count: <strong>${number(member.downlines.length)}</strong></p>${table(["Downline member", "Username", "Registered"], member.downlines.map(user => `<tr><td>${esc(name(user))}</td><td>@${esc(user.username)}</td><td>${date(user.createdAt)}</td></tr>`).join(""), "No downline members.")}`)}
       ${panel("Founder HQ action history", events)}`;
+    watchMemberAvatarImages();
     $("#backMembers").onclick = () => renderMembers().catch(showError);
     $("#changeMemberStatus").onclick = event => {
       openMemberStatusModal(member.id, event.currentTarget.dataset.status, `${member.firstName} ${member.lastName}`, () => renderMember(id));
