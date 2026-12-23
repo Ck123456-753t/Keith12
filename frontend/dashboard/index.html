@@ -152,6 +152,24 @@
       margin-bottom: 26px;
     }
 
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .profile-avatar-link {
+      display: inline-flex;
+      flex-shrink: 0;
+      border-radius: 50%;
+    }
+
+    .profile-avatar-link:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 4px;
+    }
+
     .eyebrow {
       color: #a5c8f5;
       text-transform: uppercase;
@@ -995,12 +1013,14 @@
   <div class="app">
 <main class="main">
       <header class="topbar">
-        <div>
+        <div class="topbar-left">
+          <a class="profile-avatar-link" href="/dashboard/profile" aria-label="Open profile settings">
+            <span class="avatar" id="userAvatar" aria-hidden="true">?</span>
+          </a>
           <div class="eyebrow">Your personal workspace</div>
         </div>
         <div class="topbar-right">
           <div class="status"><span class="status-dot"></span><span id="connectionStatus">Connecting</span></div>
-          <div class="avatar" id="userAvatar">P</div>
 
           <div class="ptw-menu-wrap" id="menuWrap">
             <button class="ptw-menu-toggle" id="menuToggle"
@@ -1878,10 +1898,13 @@
       $("accountEmail").textContent = user.email || "Not provided";
       $("accountStatus").textContent = user.status || "Active";
       const avatar = $("userAvatar");
-      const initial = (firstName || user.username || "P")
-        .charAt(0).toUpperCase();
+      const initials = [firstName, lastName]
+        .filter(Boolean)
+        .map(name => name.charAt(0).toUpperCase())
+        .join("")
+        .slice(0, 2) || String(user.username || "?").slice(0, 2).toUpperCase();
 
-      avatar.textContent = initial;
+      avatar.textContent = initials;
 
       const pictureUrl = typeof user.profilePictureUrl === "string"
         ? user.profilePictureUrl.trim()
@@ -1897,18 +1920,18 @@
           const image = document.createElement("img");
           image.alt = "Profile picture";
           image.loading = "eager";
-          image.src = parsed.href;
 
           image.onerror = () => {
             image.remove();
-            avatar.textContent = initial;
+            avatar.textContent = initials;
           };
 
           avatar.textContent = "";
           avatar.appendChild(image);
+          image.src = parsed.href;
         }
       } catch (_) {
-        avatar.textContent = initial;
+        avatar.textContent = initials;
       }
       $("connectionStatus").textContent = "Connected";
     }
