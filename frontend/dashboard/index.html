@@ -291,14 +291,16 @@
     }
 
     .welcome-avatar {
-      display: grid;
-      place-items: center;
+      position: relative;
+      display: block;
       width: 104px;
       height: 104px;
       aspect-ratio: 1 / 1;
       flex-shrink: 0;
+      box-sizing: border-box;
       overflow: hidden;
       border-radius: 50%;
+      padding: 0;
       border: 3px solid #fff;
       background: transparent;
       font-weight: 800;
@@ -313,14 +315,22 @@
     }
 
     .welcome-avatar img {
-      grid-area: 1 / 1;
+      position: absolute;
+      inset: 3px;
       display: block;
-      width: 100%;
-      height: 100%;
+      width: calc(100% - 6px);
+      height: calc(100% - 6px);
+      min-width: 0;
+      min-height: 0;
+      max-width: none;
+      max-height: none;
       object-fit: cover;
       object-position: center;
       border-radius: 50%;
-      max-width: none;
+      clip-path: circle(50% at 50% 50%);
+      margin: 0;
+      padding: 0;
+      transform: none;
     }
 
     .welcome-avatar img[hidden],
@@ -328,8 +338,14 @@
       display: none;
     }
 
-    .welcome-avatar span {
-      grid-area: 1 / 1;
+    .welcome-avatar > span {
+      position: absolute;
+      inset: 3px;
+      z-index: 1;
+      display: grid;
+      place-items: center;
+      line-height: 1;
+      pointer-events: none;
     }
 
     .welcome {
