@@ -704,6 +704,121 @@ router.get("/users", async (req, res) => {
   }
 });
 
+router.get("/notification-subscriptions", async (req, res) => {
+  try {
+    const { page, limit, skip } = pageParams(req.query);
+    const clauses = [];
+    const role = clean(req.query.role, 30);
+    const subscription = clean(req.query.subscription, 20);
+    const query = clean(req.query.q, 120);
+    const roles = User.schema.path("role")?.enumValues || ["user", "admin", "founder", "notes_operator"];
+    if (roles.includes(role)) clauses.push({ role });
+    if (subscription === "enabled") clauses.push({ "inAppNotificationSubscription.enabled": true });
+    if (subscription === "disabled") clauses.push({ $and: [
+      { "inAppNotificationSubscription.enabled": false },
+      { "inAppNotificationSubscription.enabled": { $exists: true } }
+    ] });
+    if (subscription === "missing") {
+      clauses.push({ $or: [
+        { "inAppNotificationSubscription": null },
+        { "inAppNotificationSubscription.enabled": { $exists: false } }
+      ] });
+    }
+    if (query) {
+      const regex = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+      const search = { $or: [{ firstName: regex }, { lastName: regex }, { username: regex }, { email: regex }] };
+      if (safeId(query)) search.$or.push({ _id: query });
+      clauses.push(search);
+    }
+    const filter = clauses.length ? { $and: clauses } : {};
+    const [accounts, total] = await Promise.all([
+      User.find(filter).select("firstName lastName username email role status inAppNotificationSubscription createdAt").sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).lean(),
+      User.countDocuments(filter)
+    ]);
+    const data = accounts.map(account => ({
+      id: String(account._id),
+      firstName: account.firstName,
+      lastName: account.lastName,
+      name: [account.firstName, account.lastName].filter(Boolean).join(" ") || account.username || "Account",
+      username: account.username,
+      email: account.email,
+      role: account.role,
+      status: account.status,
+      subscription: {
+        enabled: account.inAppNotificationSubscription?.enabled === true,
+        subscribedAt: account.inAppNotificationSubscription?.subscribedAt || null
+      },
+      createdAt: account.createdAt
+    }));
+    return res.json({ success: true, data, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
+  } catch (error) {
+    console.error("Founder notification subscription lookup failed:", error.message);
+    return res.status(503).json({ success: false, message: "Account notification subscriptions are temporarily unavailable." });
+  }
+});
+
+router.patch("/notification-subscriptions/:id/enable", csrfProtection, async (req, res) => {
+  if (!safeId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid account ID." });
+  const session = await mongoose.startSession();
+  let result;
+  try {
+    await session.withTransaction(async () => {
+      const account = await User.findOne({ _id: req.params.id })
+        .select("role inAppNotificationSubscription")
+        .lean()
+        .session(session);
+      if (!account) {
+        const error = new Error("Account not found.");
+        error.statusCode = 404;
+        throw error;
+      }
+      const before = account.inAppNotificationSubscription?.enabled === true;
+      if (before) {
+        result = {
+          id: String(account._id), role: account.role,
+          subscription: account.inAppNotificationSubscription,
+          changed: false
+        };
+        return;
+      }
+      const subscribedAt = new Date();
+      const update = await User.updateOne(
+        { _id: account._id, "inAppNotificationSubscription.enabled": { $ne: true } },
+        { $set: { "inAppNotificationSubscription.enabled": true, "inAppNotificationSubscription.subscribedAt": subscribedAt } },
+        { session }
+      );
+      if (!update.matchedCount) {
+        result = {
+          id: String(account._id), role: account.role,
+          subscription: { enabled: true, subscribedAt: account.inAppNotificationSubscription?.subscribedAt || null },
+          changed: false
+        };
+        return;
+      }
+      await audit(req, {
+        targetUserId: account._id,
+        action: "account_notification_subscription.enable",
+        reason: "Enabled the account's in-app notification subscription from Founder HQ.",
+        before: { enabled: before },
+        after: { enabled: true, subscribedAt },
+        metadata: { targetRole: account.role }
+      }, session);
+      result = {
+        id: String(account._id), role: account.role,
+        subscription: { enabled: true, subscribedAt },
+        changed: true
+      };
+    });
+    return res.json({ success: true, account: result });
+  } catch (error) {
+    if (error.statusCode === 404) return res.status(404).json({ success: false, message: error.message });
+    console.error("Founder notification subscription update failed:", error.message);
+    return res.status(503).json({ success: false, message: "Account notification subscription could not be enabled." });
+  } finally {
+    await session.endSession();
+  }
+});
+
 router.patch("/users/:id/status", csrfProtection, async (req, res) => {
   if (!safeId(req.params.id)) {
     return res.status(400).json({ success: false, message: "Invalid member ID." });

@@ -24,7 +24,7 @@ test("subscription factory creates a timestamped enabled in-app subscription", (
   assert.deepEqual(subscription, { enabled: true, subscribedAt: now });
 });
 
-test("existing-account backfill is scoped to missing/disabled subscriptions and safe to rerun", async () => {
+test("existing-account backfill fills only missing legacy subscription data and is safe to rerun", async () => {
   const calls = [];
   const UserModel = {
     async updateMany(filter, update) {
@@ -39,8 +39,13 @@ test("existing-account backfill is scoped to missing/disabled subscriptions and 
   assert.equal(second.modifiedCount, 0);
   assert.deepEqual(calls[0].filter, {
     $or: [
-      { "inAppNotificationSubscription.enabled": { $ne: true } },
-      { "inAppNotificationSubscription.subscribedAt": null }
+      { inAppNotificationSubscription: { $exists: false } },
+      { inAppNotificationSubscription: null },
+      { "inAppNotificationSubscription.enabled": { $exists: false } },
+      {
+        "inAppNotificationSubscription.enabled": true,
+        "inAppNotificationSubscription.subscribedAt": null
+      }
     ]
   });
   assert.deepEqual(calls[0].update.$set, {

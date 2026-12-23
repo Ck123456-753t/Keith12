@@ -15,8 +15,13 @@ async function backfillInAppNotificationSubscriptions({ User = DefaultUser, now 
   return User.updateMany(
     {
       $or: [
-        { "inAppNotificationSubscription.enabled": { $ne: true } },
-        { "inAppNotificationSubscription.subscribedAt": null }
+        { inAppNotificationSubscription: { $exists: false } },
+        { inAppNotificationSubscription: null },
+        { "inAppNotificationSubscription.enabled": { $exists: false } },
+        {
+          "inAppNotificationSubscription.enabled": true,
+          "inAppNotificationSubscription.subscribedAt": null
+        }
       ]
     },
     {

@@ -36,6 +36,9 @@ const parentId = "507f1f77bcf86cd799439013";
 const originals = {
   userFindById: User.findById,
   userFindOne: User.findOne,
+  userFind: User.find,
+  userCountDocuments: User.countDocuments,
+  userUpdateOne: User.updateOne,
   userFindOneAndUpdate: User.findOneAndUpdate,
   minuteFindOne: MinuteWallet.findOne,
   minuteFindOneAndUpdate: MinuteWallet.findOneAndUpdate,
@@ -100,6 +103,12 @@ let announcementUpdate;
 let rotationWorkerEnabled;
 let rotationWorkerCalls;
 let rotationRestoredCount;
+let subscriptionAccounts;
+let subscriptionFilter;
+let subscriptionUpdateCount;
+let subscriptionAccountExists;
+let subscriptionCount;
+let subscriptionRows;
 
 function tokenFor({ issuer = "primetask-founder-hq", audience = "primetask-founder-hq" } = {}) {
   return jwt.sign({ sub: founderId, sv: 0, jti: "founder-session-test-id" }, process.env.JWT_SECRET, {
@@ -127,7 +136,7 @@ async function request(path, { method = "GET", body, authenticated = true, csrf 
 }
 
 function queryResult(value) {
-  return { select() { return this; }, session() { return Promise.resolve(value); } };
+  return { select() { return this; }, lean() { return this; }, session() { return Promise.resolve(value); } };
 }
 
 before(async () => {
@@ -201,9 +210,16 @@ beforeEach(() => {
   proposedDevice = null;
   oldDevice = null;
   targetMember = {
-    _id: memberId, firstName: "Member", lastName: "Tester", username: "member_tester", role: "user", status: "active", sessionVersion: 4, referredBy: null,
+    _id: memberId, firstName: "Member", lastName: "Tester", username: "member_tester", email: "member@example.test", role: "user", status: "active", sessionVersion: 4, referredBy: null,
+    inAppNotificationSubscription: { enabled: false, subscribedAt: null },
     save: async function save() { return this; }
   };
+  subscriptionAccounts = [];
+  subscriptionFilter = null;
+  subscriptionUpdateCount = 0;
+  subscriptionAccountExists = true;
+  subscriptionCount = 0;
+  subscriptionRows = [];
   userLookup.set(memberId, targetMember);
   founderProfile = {
     _id: founderId, role: "founder", status: "active", sessionVersion: 0,
@@ -231,10 +247,30 @@ beforeEach(() => {
   };
   User.findOne = filter => {
     const id = String(filter._id);
+    if (id === memberId && !subscriptionAccountExists) return queryResult(null);
     const found = userLookup.get(id) || (id === memberId
       ? { _id: memberId, role: "user", referredBy: null }
       : id === parentId ? { _id: parentId, role: "user", referredBy: null } : null);
     return queryResult(filter.role && found?.role !== filter.role ? null : found);
+  };
+  User.find = filter => {
+    subscriptionFilter = filter;
+    return {
+      select() { return this; }, sort() { return this; }, skip() { return this; }, limit() { return this; },
+      lean: async () => subscriptionRows.length ? subscriptionRows : subscriptionAccounts
+    };
+  };
+  User.countDocuments = async () => subscriptionCount || subscriptionAccounts.length;
+  User.updateOne = async (filter, update) => {
+    subscriptionUpdateCount++;
+    if (String(filter._id) !== String(targetMember._id) || targetMember.inAppNotificationSubscription?.enabled === true) {
+      return { matchedCount: 0, modifiedCount: 0 };
+    }
+    targetMember.inAppNotificationSubscription = {
+      enabled: update.$set["inAppNotificationSubscription.enabled"],
+      subscribedAt: update.$set["inAppNotificationSubscription.subscribedAt"]
+    };
+    return { matchedCount: 1, modifiedCount: 1 };
   };
   User.findOneAndUpdate = async (_filter, update) => {
     walletUpdateCount++;
@@ -302,6 +338,9 @@ beforeEach(() => {
 afterEach(() => {
   User.findById = originals.userFindById;
   User.findOne = originals.userFindOne;
+  User.find = originals.userFind;
+  User.countDocuments = originals.userCountDocuments;
+  User.updateOne = originals.userUpdateOne;
   User.findOneAndUpdate = originals.userFindOneAndUpdate;
   MinuteWallet.findOne = originals.minuteFindOne;
   MinuteWallet.findOneAndUpdate = originals.minuteFindOneAndUpdate;
@@ -366,6 +405,89 @@ test("active Founder can access a separate Founder session", async () => {
   assert.equal(body.founder.title, "Founder");
   assert.equal(body.founder.username, "founder");
   assert.equal(body.founder.profilePictureUrl, founderProfile.profilePictureUrl);
+});
+
+test("Founder subscription directory filters every account role and returns subscription state", async () => {
+  subscriptionAccounts = [{
+    _id: memberId, firstName: "Member", lastName: "Tester", username: "member_tester",
+    email: "member@example.test", role: "user", status: "active",
+    inAppNotificationSubscription: { enabled: false, subscribedAt: null }
+  }];
+  const { response, body } = await request("/notification-subscriptions?role=user&subscription=disabled&q=member");
+  assert.equal(response.status, 200);
+  assert.equal(body.pagination.total, 1);
+  assert.equal(body.data[0].subscription.enabled, false);
+  assert.equal(subscriptionFilter.$and[0].role, "user");
+  assert.deepEqual(subscriptionFilter.$and[1].$and, [
+    { "inAppNotificationSubscription.enabled": false },
+    { "inAppNotificationSubscription.enabled": { $exists: true } }
+  ]);
+  assert.equal(subscriptionFilter.$and[2].$or[3].email instanceof RegExp, true);
+  assert.equal(subscriptionFilter.$and[2].$or[3].email.test("member+tag@example.test"), true);
+
+  await request("/notification-subscriptions?q=%5B");
+  const literalBracket = subscriptionFilter.$and[0].$or[0].firstName;
+  assert.equal(literalBracket.test("["), true);
+  assert.equal(literalBracket.test("x"), false);
+
+  await request("/notification-subscriptions?subscription=missing");
+  assert.deepEqual(subscriptionFilter.$and[0].$or, [
+    { inAppNotificationSubscription: null },
+    { "inAppNotificationSubscription.enabled": { $exists: false } }
+  ]);
+});
+
+test("Founder subscription directory paginates all schema-defined roles", async () => {
+  const roles = User.schema.path("role").enumValues;
+  subscriptionCount = 5;
+  subscriptionRows = roles.map((role, index) => ({
+    _id: `507f1f77bcf86cd79943901${index}`,
+    firstName: `Account${index}`, lastName: "Test", username: `account_${index}`,
+    email: `account_${index}@example.test`, role, status: "active",
+    inAppNotificationSubscription: { enabled: index % 2 === 0, subscribedAt: null }
+  }));
+  const { response, body } = await request("/notification-subscriptions?page=2&limit=2");
+  assert.equal(response.status, 200);
+  assert.deepEqual(body.data.map(account => account.role), roles);
+  assert.deepEqual(body.pagination, { page: 2, limit: 2, total: 5, pages: 3 });
+});
+
+test("Founder can enable a missing or disabled in-app subscription and audit it", async () => {
+  targetMember.inAppNotificationSubscription = undefined;
+  const { response, body } = await request(`/notification-subscriptions/${memberId}/enable`, { method: "PATCH", body: {} });
+  assert.equal(response.status, 200);
+  assert.equal(body.account.changed, true);
+  assert.equal(body.account.subscription.enabled, true);
+  assert.ok(body.account.subscription.subscribedAt);
+  assert.equal(subscriptionUpdateCount, 1);
+  assert.equal(capturedAudits.length, 1);
+  assert.equal(capturedAudits[0].action, "account_notification_subscription.enable");
+  assert.equal(String(capturedAudits[0].actorUserId), founderId);
+  assert.equal(String(capturedAudits[0].targetUserId), memberId);
+  assert.deepEqual(capturedAudits[0].before, { enabled: false });
+  assert.equal(capturedAudits[0].after.enabled, true);
+});
+
+test("Founder subscription enable requires CSRF and safely handles invalid, missing, and already-enabled accounts", async () => {
+  const noCsrf = await request(`/notification-subscriptions/${memberId}/enable`, { method: "PATCH", csrf: false, body: {} });
+  assert.equal(noCsrf.response.status, 403);
+  assert.equal(subscriptionUpdateCount, 0);
+
+  const invalid = await request("/notification-subscriptions/not-an-id/enable", { method: "PATCH", body: {} });
+  assert.equal(invalid.response.status, 400);
+  assert.equal(subscriptionUpdateCount, 0);
+
+  subscriptionAccountExists = false;
+  const missing = await request(`/notification-subscriptions/${memberId}/enable`, { method: "PATCH", body: {} });
+  assert.equal(missing.response.status, 404);
+
+  subscriptionAccountExists = true;
+  targetMember.inAppNotificationSubscription = { enabled: true, subscribedAt: new Date() };
+  const enabled = await request(`/notification-subscriptions/${memberId}/enable`, { method: "PATCH", body: {} });
+  assert.equal(enabled.response.status, 200);
+  assert.equal(enabled.body.account.changed, false);
+  assert.equal(subscriptionUpdateCount, 0);
+  assert.equal(capturedAudits.length, 0);
 });
 
 test("Founder can archive an announcement and the action is audited", async () => {

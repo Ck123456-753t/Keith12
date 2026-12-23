@@ -276,6 +276,7 @@ async function main() {
           passwordHash: String(source.password),
           role: source.role,
           status: "active",
+          inAppNotificationSubscription: { enabled: true, subscribedAt: now },
           profilePictureUrl: null,
           selectedService: null,
           referredBy: null,

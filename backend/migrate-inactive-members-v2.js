@@ -152,6 +152,7 @@ async function main() {
     }
 
     const passwordHash = await bcrypt.hash(PASSWORD, 12);
+    const importedAt = new Date();
     session = await newDb.startSession();
 
     let importedCount = 0;
@@ -176,6 +177,7 @@ async function main() {
         passwordHash,
         role: c.role,
         status: c.status,
+        inAppNotificationSubscription: { enabled: true, subscribedAt: importedAt },
         profilePictureUrl: null,
         referredBy: null
       }));

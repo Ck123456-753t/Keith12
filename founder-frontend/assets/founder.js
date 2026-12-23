@@ -4,11 +4,11 @@
   const $ = selector => document.querySelector(selector);
   const content = $("#content");
   const labels = {
-    overview: "Executive overview", deviceTransfers: "Device transfers", members: "People & membership", leaderboard: "Leaderboard", minutes: "Minute intelligence",
+    overview: "Executive overview", deviceTransfers: "Device transfers", members: "People & membership", notifications: "Account notifications", leaderboard: "Leaderboard", minutes: "Minute intelligence",
     referrals: "Referral network", wallets: "Financial observatory", jobs: "Global work monitor",
     activity: "Activity & audit", announcements: "Founder announcements", profile: "My profile"
   };
-  const state = { view: "overview", csrf: null, founder: null, membersPage: 1, leaderboardPage: 1, leaderboardQuery: "", minutesPage: 1, jobsPage: 1, activityPage: 1, membersQuery: "", membersStatus: "", jobsService: "", jobsStatus: "", activityQuery: "" };
+  const state = { view: "overview", csrf: null, founder: null, membersPage: 1, leaderboardPage: 1, leaderboardQuery: "", minutesPage: 1, jobsPage: 1, activityPage: 1, membersQuery: "", membersStatus: "", accountNotificationsPage: 1, accountNotificationsQuery: "", accountNotificationsRole: "", accountNotificationsSubscription: "", jobsService: "", jobsStatus: "", activityQuery: "" };
   const esc = value => String(value ?? "").replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
   const number = value => Number(value || 0).toLocaleString();
   const money = cents => `$${(Number(cents || 0) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -142,6 +142,47 @@
     content.querySelectorAll("[data-member-status]").forEach(button => button.addEventListener("click", () => {
       openMemberStatusModal(button.dataset.memberStatus, button.dataset.status, button.dataset.name, renderMembers);
     }));
+  }
+
+  async function renderAccountNotifications() {
+    const params = new URLSearchParams({
+      page: state.accountNotificationsPage,
+      limit: 20,
+      q: state.accountNotificationsQuery,
+      role: state.accountNotificationsRole,
+      subscription: state.accountNotificationsSubscription
+    });
+    const result = await api(`/notification-subscriptions?${params}`);
+    const rows = result.data.map(account => `<tr>
+      <td><div class="member-identity">${memberAvatar({ fullName: account.name, username: account.username })}<div><span class="strong">${esc(account.name)}</span><span class="subline">@${esc(account.username)} · ${esc(account.email)}</span></div></div></td>
+      <td>${badge(account.role)}</td><td>${badge(account.status)}</td>
+      <td>${account.subscription.enabled ? `${badge("enabled")}<span class="subline">Since ${date(account.subscription.subscribedAt)}</span>` : badge("disabled")}</td>
+      <td>${account.subscription.enabled ? `<span class="muted">Enabled</span>` : `<button class="button button-small button-primary" type="button" data-enable-account-notifications="${esc(account.id)}">Enable in-app</button>`}</td>
+    </tr>`).join("");
+    content.innerHTML = `${pageHead("Account notifications", "Review in-app notification subscriptions for every account. This setting controls delivery to the authenticated account’s notification center; it does not grant browser or operating-system push permission.", `<button class="button" id="accountNotificationsRefresh" type="button">Refresh</button>`)}
+      ${panel("Account subscription directory", `<div class="toolbar"><input id="accountNotificationsSearch" type="search" placeholder="Search name, username, email or ID" value="${esc(state.accountNotificationsQuery)}"><select id="accountNotificationsRole"><option value="">All account roles</option>${[["user", "Members"], ["admin", "Administrators"], ["founder", "Founders"], ["notes_operator", "Staff / notes operators"]].map(([role, title]) => `<option value="${role}" ${state.accountNotificationsRole === role ? "selected" : ""}>${title}</option>`).join("")}</select><select id="accountNotificationsSubscription"><option value="">All subscription states</option><option value="enabled" ${state.accountNotificationsSubscription === "enabled" ? "selected" : ""}>Enabled</option><option value="disabled" ${state.accountNotificationsSubscription === "disabled" ? "selected" : ""}>Disabled</option><option value="missing" ${state.accountNotificationsSubscription === "missing" ? "selected" : ""}>Missing legacy record</option></select><button class="button button-primary" id="accountNotificationsApply" type="button">Filter accounts</button></div>${table(["Account", "Role", "Account status", "In-app subscription", "Action"], rows, "No accounts match these filters.")}${pagination(result.pagination.page, result.pagination.pages, "accountNotifications")}`, `${number(result.pagination.total)} accounts`)}`;
+    watchMemberAvatarImages();
+    $("#accountNotificationsApply").onclick = () => {
+      state.accountNotificationsQuery = $("#accountNotificationsSearch").value.trim();
+      state.accountNotificationsRole = $("#accountNotificationsRole").value;
+      state.accountNotificationsSubscription = $("#accountNotificationsSubscription").value;
+      state.accountNotificationsPage = 1;
+      render().catch(showError);
+    };
+    $("#accountNotificationsRefresh").onclick = () => render().catch(showError);
+    content.querySelectorAll("[data-enable-account-notifications]").forEach(button => {
+      button.onclick = async () => {
+        button.disabled = true;
+        try {
+          const response = await api(`/notification-subscriptions/${encodeURIComponent(button.dataset.enableAccountNotifications)}/enable`, { method: "PATCH", body: {} });
+          toast(response.account.changed ? "In-app notifications enabled for account." : "In-app notifications were already enabled.");
+          await renderAccountNotifications();
+        } catch (error) {
+          button.disabled = false;
+          toast(error.message || "Could not enable in-app notifications.");
+        }
+      };
+    });
   }
 
   async function renderLeaderboard() {
@@ -600,7 +641,7 @@
 
   async function render() {
     content.innerHTML = `<div class="loading-state">Loading ${esc(labels[state.view] || "Founder HQ")}…</div>`;
-    const renderers = { overview: renderOverview, deviceTransfers: renderDeviceTransfers, members: renderMembers, leaderboard: renderLeaderboard, minutes: renderMinutes, referrals: renderReferrals, wallets: renderWallets, jobs: renderJobs, activity: renderActivity, announcements: renderAnnouncements, profile: renderProfile };
+    const renderers = { overview: renderOverview, deviceTransfers: renderDeviceTransfers, members: renderMembers, notifications: renderAccountNotifications, leaderboard: renderLeaderboard, minutes: renderMinutes, referrals: renderReferrals, wallets: renderWallets, jobs: renderJobs, activity: renderActivity, announcements: renderAnnouncements, profile: renderProfile };
     await (renderers[state.view] || renderOverview)();
   }
 

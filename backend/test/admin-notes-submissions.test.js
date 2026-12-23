@@ -18,6 +18,7 @@ const originalStartSession = mongoose.startSession;
 
 let state, router, server, baseUrl, failLedger, duplicateLedger, listingItems;
 const notificationCalls = [];
+const inAppNotificationCalls = [];
 
 function resetState() {
   state = {
@@ -53,6 +54,7 @@ function resetState() {
   duplicateLedger = false;
   listingItems = [];
   notificationCalls.length = 0;
+  inAppNotificationCalls.length = 0;
 }
 
 function snapshot() {
@@ -183,6 +185,16 @@ function loadRoute() {
         notificationCalls.push(payload);
         return { id: "mock-email-id" };
       }
+    },
+    "../services/notificationService": {
+      async createNotification(options) {
+        inAppNotificationCalls.push({ method: "createNotification", ...options });
+        return { notification: { _id: "notification-test-id" }, duplicate: false };
+      },
+      async publishTemplate(options) {
+        inAppNotificationCalls.push({ method: "publishTemplate", ...options });
+        return { notification: { _id: "notification-test-id" }, duplicate: false };
+      }
     }
   };
 
@@ -249,6 +261,7 @@ beforeEach(async () => {
   if (!router) loadRoute();
 
   mongoose.startSession = async () => ({
+    id: "test-session",
     async withTransaction(callback) {
       const saved = snapshot();
 
@@ -396,6 +409,10 @@ test("admin approval credits the correct USD cents and creates one ledger entry"
     firstName: "Test Member",
     amountCents: 300
   });
+  assert.equal(inAppNotificationCalls.length, 1);
+  assert.equal(inAppNotificationCalls[0].method, "publishTemplate");
+  assert.equal(inAppNotificationCalls[0].template, "notes_approved");
+  assert.equal(inAppNotificationCalls[0].session.id, "test-session");
 });
 
 test("founder can approve submissions", async () => {
@@ -429,6 +446,10 @@ test("rejection requires review notes and does not credit earnings", async () =>
   assert.equal(state.wallet, null);
   assert.equal(state.transactions.length, 0);
   assert.equal(notificationCalls.length, 0);
+  assert.equal(inAppNotificationCalls.length, 1);
+  assert.equal(inAppNotificationCalls[0].method, "createNotification");
+  assert.equal(inAppNotificationCalls[0].type, "notes_update");
+  assert.equal(inAppNotificationCalls[0].session.id, "test-session");
 });
 
 test("validates submission IDs and review actions", async () => {
