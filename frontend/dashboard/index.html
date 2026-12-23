@@ -290,22 +290,6 @@
       box-shadow: 0 0 10px rgba(74, 222, 128, .55);
     }
 
-    .welcome-avatar-link {
-      display: inline-flex;
-      flex: 0 0 104px;
-      width: 104px;
-      height: 104px;
-      aspect-ratio: 1 / 1;
-      flex-shrink: 0;
-      border-radius: 50%;
-      background: none;
-    }
-
-    .welcome-avatar-link:focus-visible {
-      outline: 2px solid var(--blue);
-      outline-offset: 5px;
-    }
-
     .welcome-avatar {
       display: grid;
       place-items: center;
@@ -320,9 +304,16 @@
       font-weight: 800;
       font-size: 26px;
       letter-spacing: .02em;
+      text-decoration: none;
+    }
+
+    .welcome-avatar:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 5px;
     }
 
     .welcome-avatar img {
+      grid-area: 1 / 1;
       display: block;
       width: 100%;
       height: 100%;
@@ -330,6 +321,15 @@
       object-position: center;
       border-radius: 50%;
       max-width: none;
+    }
+
+    .welcome-avatar img[hidden],
+    .welcome-avatar span[hidden] {
+      display: none;
+    }
+
+    .welcome-avatar span {
+      grid-area: 1 / 1;
     }
 
     .welcome {
@@ -340,6 +340,7 @@
       padding: clamp(14px, 2.4vw, 23px);
       display: flex;
       align-items: flex-start;
+      flex-wrap: nowrap;
       gap: clamp(18px, 3vw, 32px);
       border: 1px solid rgba(205, 221, 242, .20);
       border-radius: 15px;
@@ -634,7 +635,6 @@
         gap: 16px;
         background-position: center;
       }
-      .welcome-avatar-link,
       .welcome-avatar {
         flex-basis: 88px;
         width: 88px;
@@ -651,7 +651,10 @@
     @media (max-width: 370px) {
       .stats { grid-template-columns: 1fr; }
       .welcome h2 { font-size: 21px; }
-      .welcome-avatar-link,
+      .welcome {
+        flex-direction: column;
+        gap: 14px;
+      }
       .welcome-avatar {
         flex-basis: 88px;
         width: 88px;
@@ -1082,8 +1085,9 @@
       <div class="notice" id="notice" role="status"></div>
 
       <section class="welcome">
-        <a class="welcome-avatar-link" href="/dashboard/profile" aria-label="Open profile settings">
-          <span class="welcome-avatar" id="userAvatar" aria-hidden="true">?</span>
+        <a class="welcome-avatar" id="userAvatar" href="/dashboard/profile" aria-label="Open profile settings">
+          <img id="userAvatarImage" alt="Profile picture" hidden>
+          <span id="userAvatarInitials" aria-hidden="true">?</span>
         </a>
         <div class="welcome-content">
           <h1 id="pageGreeting">Good morning, Member ☀️</h1>
@@ -1923,42 +1927,43 @@
       $("accountUsername").textContent = user.username ? `@${user.username}` : "Not provided";
       $("accountEmail").textContent = user.email || "Not provided";
       $("accountStatus").textContent = user.status || "Active";
-      const avatar = $("userAvatar");
+      const avatarImage = $("userAvatarImage");
+      const avatarInitials = $("userAvatarInitials");
       const initials = [firstName, lastName]
         .filter(Boolean)
         .map(name => name.charAt(0).toUpperCase())
         .join("")
         .slice(0, 2) || String(user.username || "?").slice(0, 2).toUpperCase();
 
-      avatar.textContent = initials;
+      avatarInitials.textContent = initials;
+      avatarInitials.hidden = false;
+      avatarImage.hidden = true;
+      avatarImage.removeAttribute("src");
+      avatarImage.onload = () => {
+        avatarInitials.hidden = true;
+        avatarImage.hidden = false;
+      };
+      avatarImage.onerror = () => {
+        avatarImage.hidden = true;
+        avatarImage.removeAttribute("src");
+        avatarInitials.hidden = false;
+      };
 
       const pictureUrl = typeof user.profilePictureUrl === "string"
         ? user.profilePictureUrl.trim()
         : "";
 
-      try {
-        const parsed = new URL(pictureUrl);
-
-        if (
-          parsed.protocol === "https:" &&
-          parsed.hostname === "res.cloudinary.com"
-        ) {
-          const image = document.createElement("img");
-          image.alt = "Profile picture";
-          image.loading = "eager";
-
-          image.onerror = () => {
-            image.remove();
-            avatar.textContent = initials;
-          };
-
-          avatar.textContent = "";
-          avatar.appendChild(image);
-          image.src = parsed.href;
-        }
-      } catch (_) {
-        avatar.textContent = initials;
+      let validPictureUrl = "";
+      if (pictureUrl) {
+        try {
+          const parsed = new URL(pictureUrl, window.location.href);
+          if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+            validPictureUrl = parsed.href;
+          }
+        } catch (_) {}
       }
+
+      if (validPictureUrl) avatarImage.src = validPictureUrl;
       $("connectionStatus").textContent = "Connected";
     }
 

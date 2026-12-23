@@ -1,7 +1,7 @@
 "use strict";
 
 const CACHE_PREFIX = "primetask-workspace-";
-const CACHE_NAME = "primetask-workspace-v6";
+const CACHE_NAME = "primetask-workspace-v7";
 const MANIFEST_PATH = "/offline-precache.json";
 
 function isProtectedPath(pathname) {
