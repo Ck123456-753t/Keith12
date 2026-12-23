@@ -17,6 +17,7 @@ const {
 } = require("../services/authCookiePolicy");
 const { matchesOperatorCredentials } = require("../middleware/portalAccess");
 const { createAccountNotification } = require("../services/notificationService");
+const { createInAppNotificationSubscription } = require("../services/inAppNotificationSubscriptionService");
 const Device = require("../models/Device");
 
 const router = express.Router();
@@ -427,6 +428,7 @@ router.post("/register", async (req, res) => {
       passwordHash,
       marketingEmailOptIn: req.body.marketingEmailOptIn === true,
       marketingEmailOptInAt: req.body.marketingEmailOptIn === true ? new Date() : null,
+      inAppNotificationSubscription: createInAppNotificationSubscription(),
       selectedService: selectedService || null,
       referredBy: sponsor ? sponsor._id : null
     });

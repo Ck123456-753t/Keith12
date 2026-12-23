@@ -1,5 +1,10 @@
 const mongoose = require("mongoose");
 
+const inAppNotificationSubscriptionSchema = new mongoose.Schema({
+  enabled: { type: Boolean, default: true, required: true },
+  subscribedAt: { type: Date, default: Date.now, required: true }
+}, { _id: false });
+
 const userSchema = new mongoose.Schema(
   {
     firstName: {
@@ -98,6 +103,13 @@ const userSchema = new mongoose.Schema(
       default: null
     },
 
+    // In-app delivery is part of the account, not browser push permission.
+    // The embedded record is created atomically with every Mongoose User insert.
+    inAppNotificationSubscription: {
+      type: inAppNotificationSubscriptionSchema,
+      default: () => ({})
+    },
+
     bulkEmailUnsubscribedAt: {
       type: Date,
       default: null
@@ -134,11 +146,21 @@ const userSchema = new mongoose.Schema(
       warningAttempts: { type: Number, default: 0, min: 0 },
       warningClaimedAt: { type: Date, default: null },
       warningLastError: { type: String, default: "", maxlength: 500 },
+      warningNotificationStatus: { type: String, enum: ["pending", "sending", "sent", "failed", "cancelled"], default: "pending" },
+      warningNotificationDeliveredAt: { type: Date, default: null },
+      warningNotificationAttempts: { type: Number, default: 0, min: 0 },
+      warningNotificationClaimedAt: { type: Date, default: null },
+      warningNotificationLastError: { type: String, default: "", maxlength: 500 },
       finalStatus: { type: String, enum: ["pending", "sending", "sent", "failed", "cancelled"], default: "pending" },
       finalDeliveredAt: { type: Date, default: null },
       finalAttempts: { type: Number, default: 0, min: 0 },
       finalClaimedAt: { type: Date, default: null },
       finalLastError: { type: String, default: "", maxlength: 500 },
+      finalNotificationStatus: { type: String, enum: ["pending", "sending", "sent", "failed", "cancelled"], default: "pending" },
+      finalNotificationDeliveredAt: { type: Date, default: null },
+      finalNotificationAttempts: { type: Number, default: 0, min: 0 },
+      finalNotificationClaimedAt: { type: Date, default: null },
+      finalNotificationLastError: { type: String, default: "", maxlength: 500 },
       cancelledAt: { type: Date, default: null },
       cancellationReason: { type: String, default: "", maxlength: 120 },
       protectedAt: { type: Date, default: null },

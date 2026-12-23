@@ -59,6 +59,7 @@ const {
   startAccountRetentionWorker,
   stopAccountRetentionWorker
 } = require("./services/accountRetentionWorker");
+const { backfillInAppNotificationSubscriptions } = require("./services/inAppNotificationSubscriptionService");
 const depositDiagnosticsRoutes = require("./routes/depositDiagnostics");
 const darajaCallbackRoutes = require("./routes/darajaCallbacks");
 const darajaB2CCallbackRoutes = require("./routes/darajaB2CCallbacks");
@@ -350,6 +351,12 @@ async function startServer() {
     });
 
     console.log("MongoDB connected successfully.");
+
+    const subscriptionBackfill = await backfillInAppNotificationSubscriptions();
+    console.log("In-app notification subscriptions verified:", JSON.stringify({
+      matched: subscriptionBackfill.matchedCount,
+      modified: subscriptionBackfill.modifiedCount
+    }));
 
     startPushOutboxWorker();
     startAccountRetentionWorker();

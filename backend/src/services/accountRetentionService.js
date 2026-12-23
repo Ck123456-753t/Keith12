@@ -17,6 +17,7 @@ const TranscriptionWithdrawal = require("../models/TranscriptionWithdrawal");
 const NotesWithdrawal = require("../models/NotesWithdrawal");
 const DataEntryWithdrawal = require("../models/DataEntryWithdrawal");
 const { sendRetentionEmail } = require("./accountRetentionEmailService");
+const { createAccountNotification } = require("./notificationService");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const BATCH_SIZE = 100;
@@ -41,6 +42,7 @@ function createAccountRetentionService(deps = {}) {
     DataEntryWithdrawal: deps.DataEntryWithdrawal || DataEntryWithdrawal
   };
   const deliver = deps.sendEmail || sendRetentionEmail;
+  const notify = deps.createNotification || createAccountNotification;
   const logger = deps.logger || console;
 
   async function hasActiveMembership(userId, now) {
@@ -92,7 +94,7 @@ function createAccountRetentionService(deps = {}) {
     );
   }
 
-  async function sendMilestone(user, kind, now) {
+  async function sendEmailMilestone(user, kind, now) {
     const path = kind === "warning" ? "warning" : "final";
     const sentPath = `retention.${path}DeliveredAt`;
     const attemptsPath = `retention.${path}Attempts`;
@@ -111,24 +113,118 @@ function createAccountRetentionService(deps = {}) {
       );
       return true;
     } catch (error) {
-      await models.User.updateOne(
-        { _id: user._id, [sentPath]: null, [claimedPath]: now },
-        { $set: { [statusPath]: "failed", [`retention.${path}LastError`]: String(error.message || error).slice(0, 500) } }
-      );
+      try {
+        await models.User.updateOne(
+          { _id: user._id, [sentPath]: null, [claimedPath]: now },
+          { $set: { [statusPath]: "failed", [`retention.${path}LastError`]: String(error.message || error).slice(0, 500) } }
+        );
+      } catch (persistenceError) {
+        logger.error("Account retention email status update failed:", String(user._id), kind, persistenceError.message);
+      }
       logger.error("Account retention email delivery failed:", String(user._id), kind, error.message);
       return false;
     }
   }
 
+  function notificationContent(user, kind) {
+    const deletionDate = user.retention?.scheduledDeletionAt || new Date(user.createdAt.getTime() + 45 * DAY_MS);
+    const deletion = new Date(deletionDate).toISOString().slice(0, 10);
+    const name = `${user.firstName || ""} ${user.lastName || ""}`.trim() || "there";
+    if (kind === "final") {
+      return {
+        title: "Final Account Retention Notice.",
+        body: `Dear ${name}, your account has reached the 45-day inactive-membership retention deadline, and the retention process is being executed. This notice is issued before deactivation and anonymization; your account has not yet been deactivated. Active memberships and unresolved financial obligations or protected balances exclude accounts from deactivation. Scheduled deactivation and anonymization date: ${deletion}.`,
+        priority: "critical"
+      };
+    }
+    return {
+      title: "Important: Your Account Is Scheduled for Deletion.",
+      body: `Dear ${name}, your account is scheduled for deactivation and anonymization on ${deletion}, 45 days after registration, if you do not obtain an eligible active membership before then. Activating an eligible membership before the deadline prevents the retention process. Accounts with unresolved financial obligations or protected balances are excluded from deactivation until those obligations are resolved.`,
+      priority: "high"
+    };
+  }
+
+  async function sendNotificationMilestone(user, kind, now) {
+    const statusPath = `retention.${kind}NotificationStatus`;
+    const sentPath = `retention.${kind}NotificationDeliveredAt`;
+    const attemptsPath = `retention.${kind}NotificationAttempts`;
+    const claimedPath = `retention.${kind}NotificationClaimedAt`;
+    const lock = await models.User.updateOne(
+      {
+        _id: user._id,
+        status: "active",
+        "retention.eligible": { $ne: false },
+        [sentPath]: null,
+        $or: [
+          { [claimedPath]: null },
+          { [claimedPath]: { $lt: new Date(now.getTime() - 15 * 60 * 1000) } }
+        ]
+      },
+      { $set: { [statusPath]: "sending", [claimedPath]: now }, $inc: { [attemptsPath]: 1 } }
+    );
+    if (lock.modifiedCount !== 1) return false;
+
+    try {
+      const content = notificationContent(user, kind);
+      const eventId = `account-retention:${String(user._id)}:${kind}`;
+      await notify({
+        recipientId: user._id,
+        type: "account_retention",
+        title: content.title,
+        body: content.body,
+        category: "account",
+        url: "/dashboard/membership",
+        eventId,
+        dedupeKey: eventId,
+        priority: content.priority,
+        metadata: {
+          event: kind === "warning" ? "account_retention_warning" : "account_retention_final",
+          retentionMilestone: kind,
+          scheduledDeactivationAt: new Date(user.retention?.scheduledDeletionAt || new Date(user.createdAt.getTime() + 45 * DAY_MS)).toISOString(),
+          accountStatusAtNotification: user.status,
+          retentionEligible: user.retention?.eligible !== false
+        }
+      });
+      await models.User.updateOne(
+        { _id: user._id, [sentPath]: null, [claimedPath]: now },
+        { $set: { [sentPath]: now, [statusPath]: "sent", [`retention.${kind}NotificationLastError`]: "" } }
+      );
+      return true;
+    } catch (error) {
+      try {
+        await models.User.updateOne(
+          { _id: user._id, [sentPath]: null, [claimedPath]: now },
+          { $set: { [statusPath]: "failed", [`retention.${kind}NotificationLastError`]: String(error.message || error).slice(0, 500) } }
+        );
+      } catch (persistenceError) {
+        logger.error("Account retention notification status update failed:", String(user._id), kind, persistenceError.message);
+      }
+      logger.error("Account retention notification creation failed:", String(user._id), kind, error.message);
+      return false;
+    }
+  }
+
+  async function sendMilestone(user, kind, now) {
+    const emailDelivered = Boolean(user.retention?.[`${kind}DeliveredAt`]);
+    const notificationDelivered = Boolean(user.retention?.[`${kind}NotificationDeliveredAt`]);
+    const [emailResult, notificationResult] = await Promise.allSettled([
+      emailDelivered ? Promise.resolve(true) : sendEmailMilestone(user, kind, now),
+      notificationDelivered ? Promise.resolve(true) : sendNotificationMilestone(user, kind, now)
+    ]);
+    return emailResult.status === "fulfilled" && emailResult.value === true &&
+      notificationResult.status === "fulfilled" && notificationResult.value === true;
+  }
+
   async function processAccount(user, now) {
     if (!user.createdAt || user.role !== "user" || user.status !== "active" || user.retention?.deletedAt) return "skipped";
+    if (user.retention?.eligible === false) return "cancelled";
     const age = now.getTime() - new Date(user.createdAt).getTime();
     if (age < 0) return "skipped";
     if (!user.retention?.scheduledDeletionAt) {
       await models.User.updateOne({ _id: user._id, "retention.scheduledDeletionAt": null }, { $set: { "retention.scheduledDeletionAt": new Date(user.createdAt.getTime() + 45 * DAY_MS) } });
       user.retention = { ...(user.retention || {}), scheduledDeletionAt: new Date(user.createdAt.getTime() + 45 * DAY_MS) };
     }
-    if (age >= 20 * DAY_MS && !user.retention?.warningDeliveredAt) {
+    if (age >= 20 * DAY_MS && (!user.retention?.warningDeliveredAt || !user.retention?.warningNotificationDeliveredAt)) {
       if (await hasActiveMembership(user._id, now)) {
         await cancelForMembership(user, now);
         return "cancelled";
@@ -145,7 +241,7 @@ function createAccountRetentionService(deps = {}) {
       await models.User.updateOne({ _id: user._id }, { $set: { "retention.protectedAt": now, "retention.protectionReason": "unresolved_financial_obligation" } });
       return "protected";
     }
-    if (!user.retention?.finalDeliveredAt) {
+    if (!user.retention?.finalDeliveredAt || !user.retention?.finalNotificationDeliveredAt) {
       if (!await sendMilestone(user, "final", now)) return "email_pending";
     }
     // Recheck membership/financial eligibility after email delivery, before deactivation.
@@ -156,7 +252,7 @@ function createAccountRetentionService(deps = {}) {
     if (await hasUnresolvedObligations(user._id)) return "protected";
     const anonymizedEmail = `deleted-${user._id}@account.invalid`;
     const changed = await models.User.updateOne(
-      { _id: user._id, status: "active", "retention.eligible": { $ne: false }, "retention.finalDeliveredAt": { $ne: null }, createdAt: { $lte: new Date(now.getTime() - 45 * DAY_MS) } },
+      { _id: user._id, status: "active", "retention.eligible": { $ne: false }, "retention.finalDeliveredAt": { $ne: null }, "retention.finalNotificationDeliveredAt": { $ne: null }, createdAt: { $lte: new Date(now.getTime() - 45 * DAY_MS) } },
       { $set: {
       status: "inactive", email: anonymizedEmail, username: `deleted_${String(user._id).slice(-20)}`,
         firstName: "Deleted", lastName: "Account", phone: "",

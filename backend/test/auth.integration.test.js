@@ -207,6 +207,9 @@ test("registration creates a user without exposing the password hash", {
   assert.equal(Object.hasOwn(body.user, "passwordHash"), false);
   assert.equal(Object.hasOwn(body.user, "emailVerified"), false);
   assert.equal(Object.hasOwn(body, "verificationRequired"), false);
+  const savedUser = await User.findOne({ username: "test_worker" }).lean();
+  assert.equal(savedUser.inAppNotificationSubscription.enabled, true);
+  assert.ok(savedUser.inAppNotificationSubscription.subscribedAt instanceof Date);
 });
 
 test("registration can log in immediately without email verification", {

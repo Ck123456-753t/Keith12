@@ -6,6 +6,7 @@
   "scripts": {
     "test": "node --test --test-concurrency=1 test/*.test.js",
     "audit:transcription-minute-purchases": "node scripts/audit-transcription-minute-purchases.js",
+    "backfill:in-app-notification-subscriptions": "node scripts/backfill-in-app-notification-subscriptions.js",
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "test:integration": "node --test test/auth.integration.test.js"

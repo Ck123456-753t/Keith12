@@ -35,7 +35,8 @@ const notificationSchema = new mongoose.Schema({
       "deposit_rejected",
       "membership_activated",
       "commission_received",
-      "admin_announcement"
+      "admin_announcement",
+      "account_retention"
       ],
       required: true
   },
