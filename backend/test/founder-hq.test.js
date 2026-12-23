@@ -825,6 +825,26 @@ test("upline changes preserve Founder-attributed history", async () => {
   assert.equal(capturedAudits[0].action, "upline.adjust");
 });
 
+test("upline changes require CSRF and can clear an existing upline", async () => {
+  userLookup.set(memberId, { _id: memberId, role: "user", referredBy: parentId });
+  const noCsrf = await request(`/uplines/${memberId}`, {
+    method: "POST", csrf: false, body: { uplineId: null, reason: "Remove outdated referral" }
+  });
+  assert.equal(noCsrf.response.status, 403);
+  assert.equal(capturedReferrals.length, 0);
+
+  const { response, body } = await request(`/uplines/${memberId}`, {
+    method: "POST", body: { uplineId: null, reason: "Remove outdated referral" }
+  });
+  assert.equal(response.status, 200);
+  assert.equal(body.relationship.previousUplineId, parentId);
+  assert.equal(body.relationship.newUplineId, null);
+  assert.equal(capturedReferrals.length, 1);
+  assert.equal(String(capturedReferrals[0].previousUplineId), parentId);
+  assert.equal(capturedReferrals[0].newUplineId, null);
+  assert.equal(capturedAudits[0].action, "upline.adjust");
+});
+
 test("upline changes reject a referral loop before writing", async () => {
   userLookup.set(memberId, { _id: memberId, role: "user", referredBy: null });
   userLookup.set(parentId, { _id: parentId, role: "user", referredBy: memberId });

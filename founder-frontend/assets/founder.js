@@ -331,12 +331,20 @@
     const statusLabel = nextStatus === "active" ? "Reactivate account" : "Suspend account";
     content.innerHTML = `${pageHead(esc(member.firstName + " " + member.lastName), `Member profile · @${esc(member.username)}`, `<button class="button" id="changeMemberStatus" data-status="${nextStatus}">${statusLabel}</button><button class="button" id="backMembers">← Directory</button>`)}
       ${panel("Account profile", detailRows)}${panel("Recorded work activity", `<div class="profile-grid">${jobCounts}</div>`, "Submission/application counts across services")}
-      ${panel("Referral relationships", `<p class="muted">Current upline: <strong>${esc(member.upline?.username || "None")}</strong> · Downline count: <strong>${number(member.downlines.length)}</strong></p>${table(["Downline member", "Username", "Registered"], member.downlines.map(user => `<tr><td>${esc(name(user))}</td><td>@${esc(user.username)}</td><td>${date(user.createdAt)}</td></tr>`).join(""), "No downline members.")}`)}
+      ${panel("Referral relationships", `<div class="toolbar"><p class="muted">Current upline: <strong>${esc(member.upline?.username || "None")}</strong> · Downline count: <strong>${number(member.downlines.length)}</strong></p><button class="button button-small button-primary" id="changeMemberUpline">Change upline</button></div>${table(["Downline member", "Username", "Registered"], member.downlines.map(user => `<tr><td>${esc(name(user))}</td><td>@${esc(user.username)}</td><td>${date(user.createdAt)}</td></tr>`).join(""), "No downline members.")}`)}
       ${panel("Founder HQ action history", events)}`;
     watchMemberAvatarImages();
     $("#backMembers").onclick = () => renderMembers().catch(showError);
     $("#changeMemberStatus").onclick = event => {
       openMemberStatusModal(member.id, event.currentTarget.dataset.status, `${member.firstName} ${member.lastName}`, () => renderMember(id));
+    };
+    $("#changeMemberUpline").onclick = async () => {
+      try {
+        const result = await api("/uplines");
+        openUplineModal(member.id, `${member.firstName} ${member.lastName}`, result.data, () => renderMember(id), member.upline || null);
+      } catch (error) {
+        showError(error);
+      }
     };
   }
 
@@ -394,11 +402,25 @@
     const rows = result.data.map(member => `<tr><td><span class="strong">${esc(member.name)}</span><span class="subline">@${esc(member.username)}</span></td><td>${esc(member.upline?.username || "—")}</td><td>${number(member.downlineCount)}</td><td>${date(member.registeredAt)}</td><td><button class="button button-small" data-change-upline="${esc(member.id)}" data-name="${esc(member.name)}">Change upline</button></td></tr>`).join("");
     content.innerHTML = `${pageHead("Referral network", "Inspect current referral relationships and change a member’s upline with preserved history.")}${panel("Member relationships", `<div class="toolbar"><input id="referralSearch" type="search" placeholder="Search members or uplines" value="${esc(state.referralQuery || "")}"><button class="button button-primary" id="referralApply">Search</button></div>${table(["Member", "Current upline", "Direct downline", "Registered", "Action"], rows, "No referral relationships found.")}`, `${number(result.data.length)} records · maximum 500`)}`;
     $("#referralApply").onclick = () => { state.referralQuery = $("#referralSearch").value.trim(); render().catch(showError); };
-    content.querySelectorAll("[data-change-upline]").forEach(button => button.onclick = () => openUplineModal(button.dataset.changeUpline, button.dataset.name, result.data));
+    content.querySelectorAll("[data-change-upline]").forEach(button => button.onclick = () => {
+      const member = result.data.find(item => item.id === button.dataset.changeUpline);
+      openUplineModal(button.dataset.changeUpline, button.dataset.name, result.data, renderReferrals, member?.upline || null);
+    });
   }
 
-  function openUplineModal(memberId, memberName, members) {
-    const options = members.filter(member => member.id !== memberId).map(member => `<option value="${esc(member.id)}">${esc(member.name)} (@${esc(member.username)})</option>`).join("");
+  function openUplineModal(memberId, memberName, members, onComplete = renderReferrals, currentUpline = null) {
+    const currentUplineId = currentUpline?._id || currentUpline?.id || null;
+    const candidates = [...members];
+    if (currentUplineId && !candidates.some(member => String(member.id) === String(currentUplineId))) {
+      if (currentUpline) {
+        candidates.push({
+          id: String(currentUpline._id || currentUpline.id),
+          name: [currentUpline.firstName, currentUpline.lastName].filter(Boolean).join(" ") || currentUpline.username || "Current upline",
+          username: currentUpline.username || ""
+        });
+      }
+    }
+    const options = candidates.filter(member => member.id !== memberId).map(member => `<option value="${esc(member.id)}" ${String(member.id) === String(currentUplineId || "") ? "selected" : ""}>${esc(member.name)} (@${esc(member.username)})</option>`).join("");
     const modal = openModal("Change member upline", `<p class="muted">Member: <strong>${esc(memberName)}</strong>. Referral history is preserved.</p><div class="form-stack"><label for="newUpline">New upline</label><select id="newUpline"><option value="">No upline</option>${options}</select><label for="uplineReason">Reason (at least 8 characters)</label><textarea id="uplineReason" minlength="8" maxlength="1000" required></textarea><p class="form-message" role="status"></p><small class="muted">Only the currently loaded 500 members can be selected here.</small></div>`, "Confirm change", async node => {
       const uplineId = node.querySelector("#newUpline").value || null;
       const reason = node.querySelector("#uplineReason").value.trim();
@@ -406,7 +428,7 @@
       if (!confirm(`Change the referral sponsor for ${memberName}?`)) throw new Error("Change cancelled.");
       await api(`/uplines/${encodeURIComponent(memberId)}`, { method: "POST", body: { uplineId, reason } });
       toast("Upline change recorded in referral history.");
-      await renderReferrals();
+      await onComplete();
     });
     modal.querySelector("#uplineReason").focus();
   }
