@@ -290,49 +290,46 @@
       box-shadow: 0 0 10px rgba(74, 222, 128, .55);
     }
 
-    .profile-avatar {
-      display: grid;
-      place-items: center;
-      width: 120px;
-      height: 120px;
+    .welcome-avatar-link {
+      display: inline-flex;
+      flex: 0 0 104px;
+      width: 104px;
+      height: 104px;
       aspect-ratio: 1 / 1;
-      border-radius: 50%;
-      overflow: hidden;
       flex-shrink: 0;
-      padding: 0;
-      background: transparent;
-      position: relative;
-      color: #f8fafc;
-      font-size: 26px;
-      font-weight: 800;
-      letter-spacing: .02em;
-      text-decoration: none;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, .28);
+      border-radius: 50%;
+      background: none;
     }
 
-    .profile-avatar:focus-visible {
+    .welcome-avatar-link:focus-visible {
       outline: 2px solid var(--blue);
       outline-offset: 5px;
     }
 
-    .profile-avatar img {
-      grid-area: 1 / 1;
+    .welcome-avatar {
+      display: grid;
+      place-items: center;
+      width: 104px;
+      height: 104px;
+      aspect-ratio: 1 / 1;
+      flex-shrink: 0;
+      overflow: hidden;
+      border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, .78);
+      background: transparent;
+      font-weight: 800;
+      font-size: 26px;
+      letter-spacing: .02em;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, .28);
+    }
+
+    .welcome-avatar img {
       display: block;
       width: 100%;
       height: 100%;
       object-fit: cover;
       object-position: center;
       border-radius: 50%;
-      max-width: none;
-    }
-
-    .profile-avatar img[hidden],
-    .profile-avatar span[hidden] {
-      display: none;
-    }
-
-    .profile-avatar span {
-      grid-area: 1 / 1;
     }
 
     .welcome {
@@ -353,13 +350,7 @@
       box-shadow: 0 22px 60px rgba(0, 0, 0, .20);
     }
 
-    .welcome-content {
-      position: relative;
-      z-index: 1;
-      flex: 1 1 auto;
-      min-width: 0;
-      max-width: 550px;
-    }
+    .welcome-content { position: relative; z-index: 1; max-width: 550px; }
 
     .welcome #pageGreeting {
       margin: 0 0 17px;
@@ -637,6 +628,13 @@
         gap: 16px;
         background-position: center;
       }
+      .welcome-avatar-link,
+      .welcome-avatar {
+        flex-basis: 88px;
+        width: 88px;
+        height: 88px;
+      }
+      .welcome-avatar { font-size: 22px; }
       .stats { gap: 10px; }
       .card { padding: 15px; }
       .stat-value { font-size: 17.25px; }
@@ -644,16 +642,15 @@
       .section-heading { margin-top: 23px; }
     }
 
-    @media (max-width: 600px) {
-      .profile-avatar {
-        width: 104px;
-        height: 104px;
-      }
-    }
-
     @media (max-width: 370px) {
       .stats { grid-template-columns: 1fr; }
       .welcome h2 { font-size: 21px; }
+      .welcome-avatar-link,
+      .welcome-avatar {
+        flex-basis: 88px;
+        width: 88px;
+        height: 88px;
+      }
     }
 
     /* PrimeTask pocket wallet */
@@ -1079,9 +1076,8 @@
       <div class="notice" id="notice" role="status"></div>
 
       <section class="welcome">
-        <a class="profile-avatar" id="userAvatar" href="/dashboard/profile" aria-label="Open profile settings">
-          <img id="userAvatarImage" alt="Profile picture" hidden>
-          <span id="userAvatarInitials" aria-hidden="true">?</span>
+        <a class="welcome-avatar-link" href="/dashboard/profile" aria-label="Open profile settings">
+          <span class="welcome-avatar" id="userAvatar" aria-hidden="true">?</span>
         </a>
         <div class="welcome-content">
           <h1 id="pageGreeting">Good morning, Member ☀️</h1>
@@ -1921,42 +1917,41 @@
       $("accountUsername").textContent = user.username ? `@${user.username}` : "Not provided";
       $("accountEmail").textContent = user.email || "Not provided";
       $("accountStatus").textContent = user.status || "Active";
-      const avatarImage = $("userAvatarImage");
-      const avatarInitials = $("userAvatarInitials");
+      const avatar = $("userAvatar");
       const initials = [firstName, lastName]
         .filter(Boolean)
         .map(name => name.charAt(0).toUpperCase())
         .join("")
         .slice(0, 2) || String(user.username || "?").slice(0, 2).toUpperCase();
 
-      avatarInitials.textContent = initials;
-      avatarInitials.hidden = false;
-      avatarImage.hidden = true;
-      avatarImage.removeAttribute("src");
+      avatar.textContent = initials;
 
       const pictureUrl = typeof user.profilePictureUrl === "string"
         ? user.profilePictureUrl.trim()
         : "";
 
-      let validPictureUrl = "";
       try {
-        const parsed = new URL(pictureUrl, window.location.href);
-        if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-          validPictureUrl = pictureUrl;
-        }
-      } catch (_) {}
+        const parsed = new URL(pictureUrl);
 
-      if (validPictureUrl) {
-        avatarImage.onload = () => {
-          avatarInitials.hidden = true;
-          avatarImage.hidden = false;
-        };
-        avatarImage.onerror = () => {
-          avatarImage.hidden = true;
-          avatarImage.removeAttribute("src");
-          avatarInitials.hidden = false;
-        };
-        avatarImage.src = validPictureUrl;
+        if (
+          parsed.protocol === "https:" &&
+          parsed.hostname === "res.cloudinary.com"
+        ) {
+          const image = document.createElement("img");
+          image.alt = "Profile picture";
+          image.loading = "eager";
+
+          image.onerror = () => {
+            image.remove();
+            avatar.textContent = initials;
+          };
+
+          avatar.textContent = "";
+          avatar.appendChild(image);
+          image.src = parsed.href;
+        }
+      } catch (_) {
+        avatar.textContent = initials;
       }
       $("connectionStatus").textContent = "Connected";
     }
