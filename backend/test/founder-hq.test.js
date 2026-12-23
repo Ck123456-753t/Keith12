@@ -815,26 +815,27 @@ test("minute debit cannot create a negative balance", async () => {
 
 test("upline changes preserve Founder-attributed history", async () => {
   const { response, body } = await request(`/uplines/${memberId}`, {
-    method: "POST", body: { uplineId: parentId, reason: "Member requested correction" }
+    method: "POST", body: { uplineId: parentId }
   });
   assert.equal(response.status, 200);
   assert.equal(body.relationship.newUplineId, parentId);
   assert.equal(capturedReferrals.length, 1);
   assert.equal(String(capturedReferrals[0].changedByFounderId), founderId);
-  assert.equal(capturedReferrals[0].reason, "Member requested correction");
+  assert.equal(capturedReferrals[0].reason, undefined);
   assert.equal(capturedAudits[0].action, "upline.adjust");
+  assert.equal(capturedAudits[0].reason, "");
 });
 
-test("upline changes require CSRF and can clear an existing upline", async () => {
+test("upline changes require CSRF and can clear an existing upline without a reason", async () => {
   userLookup.set(memberId, { _id: memberId, role: "user", referredBy: parentId });
   const noCsrf = await request(`/uplines/${memberId}`, {
-    method: "POST", csrf: false, body: { uplineId: null, reason: "Remove outdated referral" }
+    method: "POST", csrf: false, body: { uplineId: null }
   });
   assert.equal(noCsrf.response.status, 403);
   assert.equal(capturedReferrals.length, 0);
 
   const { response, body } = await request(`/uplines/${memberId}`, {
-    method: "POST", body: { uplineId: null, reason: "Remove outdated referral" }
+    method: "POST", body: { uplineId: null }
   });
   assert.equal(response.status, 200);
   assert.equal(body.relationship.previousUplineId, parentId);
@@ -849,7 +850,7 @@ test("upline changes reject a referral loop before writing", async () => {
   userLookup.set(memberId, { _id: memberId, role: "user", referredBy: null });
   userLookup.set(parentId, { _id: parentId, role: "user", referredBy: memberId });
   const { response } = await request(`/uplines/${memberId}`, {
-    method: "POST", body: { uplineId: parentId, reason: "Attempted circular referral" }
+    method: "POST", body: { uplineId: parentId }
   });
   assert.equal(response.status, 400);
   assert.equal(walletUpdateCount, 0);

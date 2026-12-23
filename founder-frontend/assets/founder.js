@@ -421,16 +421,14 @@
       }
     }
     const options = candidates.filter(member => member.id !== memberId).map(member => `<option value="${esc(member.id)}" ${String(member.id) === String(currentUplineId || "") ? "selected" : ""}>${esc(member.name)} (@${esc(member.username)})</option>`).join("");
-    const modal = openModal("Change member upline", `<p class="muted">Member: <strong>${esc(memberName)}</strong>. Referral history is preserved.</p><div class="form-stack"><label for="newUpline">New upline</label><select id="newUpline"><option value="">No upline</option>${options}</select><label for="uplineReason">Reason (at least 8 characters)</label><textarea id="uplineReason" minlength="8" maxlength="1000" required></textarea><p class="form-message" role="status"></p><small class="muted">Only the currently loaded 500 members can be selected here.</small></div>`, "Confirm change", async node => {
+    const modal = openModal("Change member upline", `<p class="muted">Member: <strong>${esc(memberName)}</strong>. Referral history is preserved.</p><div class="form-stack"><label for="newUpline">New upline</label><select id="newUpline"><option value="">No upline</option>${options}</select><p class="form-message" role="status"></p><small class="muted">Only the currently loaded 500 members can be selected here.</small></div>`, "Confirm change", async node => {
       const uplineId = node.querySelector("#newUpline").value || null;
-      const reason = node.querySelector("#uplineReason").value.trim();
-      if (reason.length < 8) throw new Error("Enter a reason of at least 8 characters.");
       if (!confirm(`Change the referral sponsor for ${memberName}?`)) throw new Error("Change cancelled.");
-      await api(`/uplines/${encodeURIComponent(memberId)}`, { method: "POST", body: { uplineId, reason } });
+      await api(`/uplines/${encodeURIComponent(memberId)}`, { method: "POST", body: { uplineId } });
       toast("Upline change recorded in referral history.");
       await onComplete();
     });
-    modal.querySelector("#uplineReason").focus();
+    modal.querySelector("#newUpline").focus();
   }
 
   async function renderWallets() {

@@ -1005,8 +1005,6 @@ router.get("/uplines", async (req, res) => {
 router.post("/uplines/:memberId", csrfProtection, async (req, res) => {
   if (!safeId(req.params.memberId) || (req.body?.uplineId != null && !safeId(req.body.uplineId))) return res.status(400).json({ success: false, message: "Invalid member ID or upline ID." });
   const newUplineId = req.body?.uplineId || null;
-  const reason = clean(req.body?.reason, 1000);
-  if (reason.length < 8) return res.status(400).json({ success: false, message: "A reason of at least 8 characters is required." });
   const session = await mongoose.startSession();
   let result;
   try {
@@ -1035,8 +1033,8 @@ router.post("/uplines/:memberId", csrfProtection, async (req, res) => {
         { returnDocument: "after", session }
       );
       if (!updated) { const error = new Error("REFERRAL_CONFLICT"); error.code = error.message; throw error; }
-      await FounderReferralHistory.create([{ memberId: member._id, previousUplineId, newUplineId, changedByFounderId: req.user._id, reason }], { session });
-      await audit(req, { action: "upline.adjust", targetUserId: member._id, reason, before: { uplineId: previousUplineId }, after: { uplineId: newUplineId } }, session);
+      await FounderReferralHistory.create([{ memberId: member._id, previousUplineId, newUplineId, changedByFounderId: req.user._id }], { session });
+      await audit(req, { action: "upline.adjust", targetUserId: member._id, before: { uplineId: previousUplineId }, after: { uplineId: newUplineId } }, session);
       result = { memberId: String(member._id), previousUplineId: previousUplineId ? String(previousUplineId) : null, newUplineId: newUplineId ? String(newUplineId) : null };
     });
     return res.json({ success: true, relationship: result });
