@@ -152,24 +152,6 @@
       margin-bottom: 26px;
     }
 
-    .topbar-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }
-
-    .profile-avatar-link {
-      display: inline-flex;
-      flex-shrink: 0;
-      border-radius: 50%;
-    }
-
-    .profile-avatar-link:focus-visible {
-      outline: 2px solid var(--blue);
-      outline-offset: 4px;
-    }
-
     .eyebrow {
       color: #a5c8f5;
       text-transform: uppercase;
@@ -308,19 +290,36 @@
       box-shadow: 0 0 10px rgba(74, 222, 128, .55);
     }
 
-    .avatar {
+    .welcome-avatar-link {
+      display: inline-flex;
+      flex: 0 0 104px;
+      width: 104px;
+      height: 104px;
+      border-radius: 50%;
+    }
+
+    .welcome-avatar-link:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 5px;
+    }
+
+    .welcome-avatar {
       display: grid;
       place-items: center;
-      width: 39px;
-      height: 39px;
+      width: 104px;
+      height: 104px;
       flex-shrink: 0;
       overflow: hidden;
       border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, .78);
       background: linear-gradient(135deg, #2563eb, #fb923c);
       font-weight: 800;
+      font-size: 26px;
+      letter-spacing: .02em;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, .28);
     }
 
-    .avatar img {
+    .welcome-avatar img {
       display: block;
       width: 100%;
       height: 100%;
@@ -335,7 +334,8 @@
       min-height: 147px;
       padding: clamp(14px, 2.4vw, 23px);
       display: flex;
-      align-items: center;
+      align-items: flex-start;
+      gap: clamp(18px, 3vw, 32px);
       border: 1px solid rgba(205, 221, 242, .20);
       border-radius: 15px;
       background:
@@ -617,7 +617,19 @@
       .main { padding: 22px 14px 25px; }
       .topbar { margin-bottom: 18px; }
       .status { display: none; }
-      .welcome { min-height: 270px; background-position: center; }
+      .welcome {
+        min-height: 270px;
+        align-items: flex-start;
+        gap: 16px;
+        background-position: center;
+      }
+      .welcome-avatar-link,
+      .welcome-avatar {
+        flex-basis: 88px;
+        width: 88px;
+        height: 88px;
+      }
+      .welcome-avatar { font-size: 22px; }
       .stats { gap: 10px; }
       .card { padding: 15px; }
       .stat-value { font-size: 17.25px; }
@@ -628,7 +640,12 @@
     @media (max-width: 370px) {
       .stats { grid-template-columns: 1fr; }
       .welcome h2 { font-size: 21px; }
-      .avatar { width: 34px; height: 34px; }
+      .welcome-avatar-link,
+      .welcome-avatar {
+        flex-basis: 88px;
+        width: 88px;
+        height: 88px;
+      }
     }
 
     /* PrimeTask pocket wallet */
@@ -1013,12 +1030,7 @@
   <div class="app">
 <main class="main">
       <header class="topbar">
-        <div class="topbar-left">
-          <a class="profile-avatar-link" href="/dashboard/profile" aria-label="Open profile settings">
-            <span class="avatar" id="userAvatar" aria-hidden="true">?</span>
-          </a>
-          <div class="eyebrow">Your personal workspace</div>
-        </div>
+        <div><div class="eyebrow">Your personal workspace</div></div>
         <div class="topbar-right">
           <div class="status"><span class="status-dot"></span><span id="connectionStatus">Connecting</span></div>
 
@@ -1059,6 +1071,9 @@
       <div class="notice" id="notice" role="status"></div>
 
       <section class="welcome">
+        <a class="welcome-avatar-link" href="/dashboard/profile" aria-label="Open profile settings">
+          <span class="welcome-avatar" id="userAvatar" aria-hidden="true">?</span>
+        </a>
         <div class="welcome-content">
           <h1 id="pageGreeting">Good morning, Member ☀️</h1>
           <p class="welcome-typing" aria-live="polite"><span id="welcomeTypingText"></span></p>
