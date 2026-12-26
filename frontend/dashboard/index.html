@@ -164,112 +164,6 @@
     .topbar-right { display: flex; align-items: center; gap: 10px; }
 
 
-    .ptw-menu-wrap { position: relative; }
-    .ptw-menu-toggle {
-      display: grid;
-      place-items: center;
-      width: 44px;
-      height: 44px;
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      color: var(--text);
-      background: rgba(10, 24, 43, .92);
-      font-size: 17.25px;
-      line-height: 1;
-      transition: background .2s, border-color .2s, transform .2s;
-    }
-    .ptw-menu-toggle:hover,
-    .ptw-menu-toggle[aria-expanded="true"] {
-      background: rgba(59, 130, 246, .18);
-      border-color: rgba(96, 165, 250, .55);
-    }
-    .ptw-menu-panel {
-      position: absolute;
-      z-index: 50;
-      top: calc(100% + 10px);
-      right: 0;
-      width: min(290px, calc(100vw - 28px));
-      max-height: min(72vh, 560px);
-      overflow-y: auto;
-      padding: 10px;
-      border: 1px solid rgba(148, 163, 184, .22);
-      border-radius: 18px;
-      background: #0a192d;
-      box-shadow: 0 20px 55px rgba(0, 0, 0, .42);
-    }
-    .ptw-menu-panel[hidden] { display: none; }
-    .ptw-menu-label {
-      padding: 10px 11px 6px;
-      color: #8195b1;
-      font-size: 7.5px;
-      font-weight: 800;
-      letter-spacing: 1.3px;
-      text-transform: uppercase;
-    }
-    .ptw-menu-link {
-      display: flex;
-      align-items: center;
-      gap: 11px;
-      width: 100%;
-      padding: 11px;
-      border: 1px solid transparent;
-      border-radius: 11px;
-      color: #c5d2e3;
-      background: transparent;
-      text-align: left;
-      text-decoration: none;
-      font-size: 9.75px;
-      cursor: pointer;
-    }
-    .ptw-menu-link:hover,
-    .ptw-menu-link[aria-current="page"] {
-      color: white;
-      background: rgba(59, 130, 246, .16);
-      border-color: rgba(96, 165, 250, .16);
-    }
-    .ptw-menu-link .nav-icon {
-      width: 20px;
-      text-align: center;
-    }
-
-    /* Classic platform announcements navigation item */
-    .ptw-menu-link.ptw-announcements-link {
-      margin-top: 3px;
-      color: #eaf2ff;
-      font-weight: 700;
-      background: rgba(96, 165, 250, .07);
-      border-color: rgba(96, 165, 250, .18);
-    }
-
-    .ptw-menu-link.ptw-announcements-link .nav-icon {
-      display: grid;
-      place-items: center;
-      width: 25px;
-      height: 25px;
-      flex: 0 0 25px;
-      border-radius: 7px;
-      color: #93c5fd;
-      background: rgba(96, 165, 250, .14);
-      font-size: 13px;
-    }
-
-    .ptw-menu-link.ptw-announcements-link:hover {
-      color: #fff;
-      background: rgba(59, 130, 246, .18);
-      border-color: rgba(96, 165, 250, .3);
-    }
-    .ptw-menu-divider {
-      height: 1px;
-      margin: 8px 4px;
-      background: var(--border);
-    }
-    .ptw-menu-link.menu-signout { color: #fca5a5; }
-    .ptw-menu-link:focus-visible,
-    .ptw-menu-toggle:focus-visible {
-      outline: 2px solid var(--blue);
-      outline-offset: 3px;
-    }
-
     .status {
       display: flex;
       align-items: center;
@@ -1054,6 +948,891 @@
 <style id="ptw-marketing-typography-scale">body { font-size: 12px; }</style>
 
 
+<style id="ptw-veyra-dashboard-layout">
+.quick-links{margin:18px 0 24px}
+.quick-links-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px}
+.quick-links-heading h2{margin:0;font-size:16px;font-weight:750}
+.quick-links-heading>span{color:var(--muted,#8491a5);font-size:12px}
+.quick-links-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.quick-link{min-width:0;min-height:72px;display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--border,rgba(130,150,180,.18));border-radius:14px;background:var(--card,#101a2b);color:inherit;text-decoration:none;transition:border-color .18s,transform .18s}
+.quick-link:hover{border-color:var(--primary,#3985ff);transform:translateY(-1px)}
+.quick-link-button{
+  width:100%;
+  font-family:inherit;
+  text-align:left;
+  cursor:pointer;
+  color:inherit;
+}
+.quick-link[aria-current="page"]{
+  border-color:var(--primary,#3985ff);
+  background:rgba(59,130,246,.10);
+}
+
+.quick-link-icon{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:10px;color:#72aaff;background:rgba(48,125,255,.13);font-size:18px}
+.quick-link>span:nth-child(2){min-width:0;display:grid;gap:3px}
+.quick-link strong{font-size:12px;line-height:1.2}
+.quick-link small{color:var(--muted,#8491a5);font-size:10px;line-height:1.3}
+.quick-link-arrow{margin-left:auto;color:var(--muted,#8491a5);font-size:20px}
+.stats#wallet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.stats#wallet .wallet-pocket{grid-column:1/-1}
+.stats#wallet .wallet-action-card{min-width:0}
+.stats#wallet .wallet-wide-action{min-height:76px}
+@media(max-width:760px){
+.quick-links-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.quick-link{min-height:66px;padding:10px}
+.stats#wallet{gap:9px}
+}
+@media(max-width:380px){
+.quick-link{gap:7px;padding:8px}
+.quick-link-icon{width:30px;height:30px;flex-basis:30px}
+.quick-link strong{font-size:11px}
+.quick-link small{font-size:9px}
+}
+</style>
+
+
+<style id="ptw-veyra-lower-cards">
+.dashboard-lower-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px;
+  margin-top:16px;
+  align-items:stretch;
+}
+.dashboard-lower-grid > .lower-grid {
+  display:contents;
+}
+.dashboard-lower-grid > .card:not(.withdrawal-history) {
+  margin:0 !important;
+  min-width:0;
+}
+.dashboard-lower-grid > .section-heading,
+.dashboard-lower-grid > .service-intro,
+.dashboard-lower-grid > .withdrawal-history {
+  grid-column:1 / -1;
+}
+.dashboard-lower-grid > .section-heading {
+  margin:8px 0 0;
+}
+.dashboard-lower-grid > .service-intro {
+  margin-top:0;
+}
+.dashboard-lower-grid > .withdrawal-history {
+  margin-top:0;
+  min-width:0;
+}
+@media(max-width:760px) {
+  .dashboard-lower-grid {
+    grid-template-columns:minmax(0,1fr);
+    gap:12px;
+  }
+  .dashboard-lower-grid > .section-heading,
+  .dashboard-lower-grid > .service-intro,
+  .dashboard-lower-grid > .withdrawal-history {
+    grid-column:1;
+  }
+}
+/* PrimeTask colorful SVG icon accents */
+.quick-link-icon {
+  color: #60a5fa !important;
+  background: rgba(59,130,246,.15) !important;
+}
+
+.quick-link:nth-child(2) .quick-link-icon,
+.quick-link:nth-child(6) .quick-link-icon {
+  color: #34d399 !important;
+  background: rgba(16,185,129,.14) !important;
+}
+
+.quick-link:nth-child(3) .quick-link-icon,
+.quick-link:nth-child(4) .quick-link-icon {
+  color: #a78bfa !important;
+  background: rgba(139,92,246,.15) !important;
+}
+
+.quick-link:nth-child(5) .quick-link-icon,
+.quick-link:nth-child(7) .quick-link-icon {
+  color: #fb923c !important;
+  background: rgba(249,115,22,.14) !important;
+}
+
+.quick-link:nth-child(8) .quick-link-icon {
+  color: #f472b6 !important;
+  background: rgba(236,72,153,.14) !important;
+}
+
+.quick-link-icon svg,
+.stat-icon svg,
+.wallet-action-icon svg {
+  stroke: currentColor !important;
+}
+
+.wallet-pocket .stat-icon {
+  color: #38bdf8 !important;
+  background: rgba(14,165,233,.16) !important;
+}
+
+.earnings-card .stat-icon {
+  color: #34d399 !important;
+  background: rgba(16,185,129,.15) !important;
+}
+
+.wallet-action-icon {
+  color: #38bdf8 !important;
+  background: rgba(14,165,233,.15) !important;
+}
+
+.wallet-action-icon.withdrawal-icon {
+  color: #fb923c !important;
+  background: rgba(249,115,22,.15) !important;
+}
+
+.quick-link-arrow {
+  color: #93c5fd !important;
+}
+
+/* PrimeTask inline SVG icon system */
+.quick-link-icon svg,
+.stat-icon svg,
+.wallet-action-icon svg,
+.quick-link-arrow svg {
+  width: 19px;
+  height: 19px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.quick-link-arrow svg {
+  width: 16px;
+  height: 16px;
+}
+</style>
+
+
+
+
+<style id="ptw-mobile-compact-layout">
+/* PrimeTask responsive dashboard layout */
+
+@media (min-width: 761px) and (max-width: 1024px) {
+  .main {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+
+  .stats#wallet {
+    gap: 12px;
+  }
+
+  .dashboard-lower-grid {
+    gap: 12px;
+  }
+
+  .quick-links-grid {
+    gap: 9px;
+  }
+}
+
+/* Phones and compact tablets */
+@media (max-width: 760px) {
+  .main {
+    padding: 15px 12px 22px;
+    min-width: 0;
+  }
+
+  .topbar {
+    margin-bottom: 13px;
+  }
+
+  .welcome {
+    min-height: 0;
+    padding: 19px;
+    gap: 14px;
+    align-items: center;
+    flex-direction: row;
+    border-radius: 19px;
+    background-position: center;
+  }
+
+  .welcome-avatar {
+    flex: 0 0 72px;
+    width: 72px;
+    height: 72px;
+    font-size: 19px;
+  }
+
+  .welcome-content {
+    min-width: 0;
+  }
+
+  .welcome h1,
+  .welcome h2 {
+    font-size: clamp(17px, 4.5vw, 22px);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .welcome-typing {
+    margin: 6px 0 3px;
+  }
+
+  .welcome-subtitle {
+    font-size: 10px;
+    line-height: 1.45;
+  }
+
+  .section-heading {
+    margin-top: 17px;
+    margin-bottom: 10px;
+    gap: 8px;
+  }
+
+  .section-heading h3 {
+    font-size: 14px;
+  }
+
+  .section-heading p {
+    font-size: 10px;
+  }
+
+  .section-heading .btn {
+    padding: 8px 10px;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+
+  /* Balance gets the full row. Other wallet cards share two columns. */
+  .stats#wallet {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    width: 100%;
+  }
+
+  .stats#wallet > .card {
+    min-width: 0;
+    padding: 11px;
+    border-radius: 14px;
+  }
+
+  .stats#wallet > .wallet-pocket {
+    grid-column: 1 / -1;
+    min-height: 0;
+    padding: 15px;
+  }
+
+  .wallet-pocket .pocket-topline {
+    margin-bottom: 10px;
+  }
+
+  .wallet-pocket .pocket-kicker {
+    font-size: 8px;
+    letter-spacing: .8px;
+  }
+
+  .wallet-pocket .pocket-chip {
+    padding: 5px 7px;
+    font-size: 8px;
+  }
+
+  .wallet-pocket .stat-top {
+    gap: 8px;
+  }
+
+  .wallet-pocket .stat-icon {
+    width: 30px;
+    height: 30px;
+    font-size: 13px;
+  }
+
+  .wallet-pocket .pocket-value {
+    margin: 5px 0;
+    font-size: clamp(21px, 6vw, 27px);
+    letter-spacing: -.8px;
+  }
+
+  .wallet-pocket .stat-foot {
+    font-size: 9px;
+  }
+
+  .stats#wallet .stat-label {
+    font-size: 9px;
+  }
+
+  .stats#wallet .stat-value {
+    margin: 7px 0 4px;
+    font-size: clamp(15px, 4vw, 19px);
+    overflow-wrap: anywhere;
+  }
+
+  .stats#wallet .stat-foot {
+    font-size: 9px;
+    line-height: 1.4;
+  }
+
+  .stats#wallet .wallet-action-card {
+    padding: 8px 9px;
+  }
+
+  .stats#wallet .wallet-wide-action {
+    min-height: 57px;
+    gap: 8px;
+    padding: 3px 0;
+  }
+
+  .wallet-action-icon {
+    flex-basis: 31px;
+    width: 31px;
+    height: 31px;
+    border-radius: 9px;
+    font-size: 14px;
+  }
+
+  .wallet-action-copy {
+    gap: 3px;
+  }
+
+  .wallet-action-copy strong {
+    font-size: 9px;
+  }
+
+  .wallet-action-copy small {
+    font-size: 8px;
+    line-height: 1.3;
+  }
+
+  .wallet-action-arrow {
+    font-size: 15px;
+  }
+
+  .wallet-action-card .pocket-note {
+    margin: 4px 0 5px;
+    font-size: 7.5px;
+  }
+
+  /* Compact quick links */
+  .quick-links {
+    margin: 15px 0 18px;
+  }
+
+  .quick-links-heading {
+    margin-bottom: 9px;
+  }
+
+  .quick-links-heading h2 {
+    font-size: 14px;
+  }
+
+  .quick-links-heading > span {
+    font-size: 10px;
+  }
+
+  .quick-links-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .quick-link {
+    min-height: 57px;
+    gap: 8px;
+    padding: 8px;
+    border-radius: 11px;
+  }
+
+  .quick-link-icon {
+    flex: 0 0 29px;
+    width: 29px;
+    height: 29px;
+    border-radius: 8px;
+  }
+
+  .quick-link-icon svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .quick-link strong {
+    font-size: 10px;
+  }
+
+  .quick-link small {
+    font-size: 8px;
+  }
+
+  .quick-link-arrow svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  /* Two compact columns for lower dashboard cards */
+  .dashboard-lower-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    margin-top: 13px;
+  }
+
+  .dashboard-lower-grid > .section-heading,
+  .dashboard-lower-grid > .service-intro,
+  .dashboard-lower-grid > .withdrawal-history {
+    grid-column: 1 / -1;
+  }
+
+  .dashboard-lower-grid .lower-grid > .card {
+    min-width: 0;
+    padding: 12px;
+    border-radius: 13px;
+  }
+
+  .dashboard-lower-grid .panel-title {
+    font-size: 12px;
+  }
+
+  .dashboard-lower-grid .panel-subtitle {
+    font-size: 9px;
+  }
+
+  .service-intro {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .service-card {
+    min-width: 0;
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .footer {
+    margin-top: 19px;
+    padding-top: 13px;
+    gap: 8px;
+  }
+}
+
+/* Very narrow phones */
+@media (max-width: 380px) {
+  .main {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .welcome {
+    padding: 14px;
+    gap: 10px;
+  }
+
+  .welcome-avatar {
+    flex-basis: 62px;
+    width: 62px;
+    height: 62px;
+  }
+
+  .welcome h1,
+  .welcome h2 {
+    font-size: 17px;
+  }
+
+  .stats#wallet {
+    gap: 7px;
+  }
+
+  .stats#wallet > .card {
+    padding: 9px;
+  }
+
+  .stats#wallet > .wallet-pocket {
+    padding: 13px;
+  }
+
+  .stats#wallet .wallet-action-card {
+    padding: 7px;
+  }
+
+  .stats#wallet .wallet-wide-action {
+    gap: 6px;
+  }
+
+  .wallet-action-icon {
+    flex-basis: 27px;
+    width: 27px;
+    height: 27px;
+  }
+
+  .wallet-action-copy strong {
+    font-size: 8.5px;
+  }
+
+  .wallet-action-copy small {
+    font-size: 7.5px;
+  }
+
+  .quick-link {
+    gap: 6px;
+    padding: 7px;
+  }
+
+  .quick-link strong {
+    font-size: 9px;
+  }
+
+  .quick-link small {
+    font-size: 7.5px;
+  }
+
+  .dashboard-lower-grid {
+    gap: 7px;
+  }
+
+  .dashboard-lower-grid .lower-grid > .card {
+    padding: 9px;
+  }
+}
+
+/* Prevent accidental horizontal scrolling */
+.main,
+.dashboard-lower-grid,
+.stats#wallet,
+.quick-links,
+.quick-links-grid {
+  min-width: 0;
+}
+
+.stats#wallet > *,
+.quick-links-grid > *,
+.dashboard-lower-grid * {
+  overflow-wrap: anywhere;
+}
+</style>
+
+
+<style id="ptw-wallet-compact-refinement">
+
+/* Compact wallet overview */
+.stats#wallet {
+  gap: 10px;
+  align-items: stretch;
+}
+
+.stats#wallet > .card {
+  min-width: 0;
+  border-radius: 15px;
+}
+
+.stats#wallet > .wallet-pocket {
+  min-height: 0;
+  padding: 17px 19px;
+}
+
+.stats#wallet .pocket-topline {
+  margin-bottom: 12px;
+}
+
+.stats#wallet .wallet-pocket .pocket-value {
+  font-size: clamp(20px, 2.2vw, 25px);
+}
+
+.stats#wallet > .earnings-card {
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.stats#wallet .earnings-card .stat-icon {
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+}
+
+.stats#wallet .earnings-card .stat-value {
+  font-size: clamp(17px, 2vw, 21px);
+  margin: 7px 0 4px;
+}
+
+.stats#wallet > .wallet-action-card {
+  padding: 9px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.stats#wallet .wallet-wide-action {
+  min-height: 53px;
+  gap: 9px;
+}
+
+.stats#wallet .wallet-action-icon {
+  flex-basis: 33px;
+  width: 33px;
+  height: 33px;
+  font-size: 14px;
+  border-radius: 10px;
+}
+
+.stats#wallet .wallet-action-copy strong {
+  font-size: 10px;
+}
+
+.stats#wallet .wallet-action-copy small {
+  font-size: 8px;
+}
+
+/* Standard phones and tablets */
+@media (max-width: 760px) {
+  .stats#wallet {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .stats#wallet > .wallet-pocket {
+    grid-column: 1 / -1;
+    padding: 13px 15px;
+  }
+
+  .stats#wallet > .earnings-card,
+  .stats#wallet > .wallet-action-card {
+    min-height: 105px;
+    padding: 10px;
+  }
+
+  .stats#wallet .wallet-wide-action {
+    min-height: 48px;
+    gap: 7px;
+  }
+
+  .stats#wallet .wallet-action-copy strong {
+    font-size: 9px;
+  }
+
+  .stats#wallet .wallet-action-copy small {
+    font-size: 7.5px;
+  }
+
+  .stats#wallet .wallet-action-arrow {
+    font-size: 14px;
+  }
+
+  .stats#wallet .wallet-action-card .pocket-note {
+    margin: 3px 0 0;
+    font-size: 7px;
+    line-height: 1.35;
+  }
+}
+
+/* Narrow phones */
+@media (max-width: 380px) {
+  .stats#wallet {
+    gap: 7px;
+  }
+
+  .stats#wallet > .card {
+    border-radius: 12px;
+  }
+
+  .stats#wallet > .wallet-pocket {
+    padding: 12px;
+  }
+
+  .stats#wallet > .earnings-card,
+  .stats#wallet > .wallet-action-card {
+    min-height: 96px;
+    padding: 8px;
+  }
+
+  .stats#wallet .wallet-action-icon {
+    flex-basis: 27px;
+    width: 27px;
+    height: 27px;
+  }
+
+  .stats#wallet .wallet-action-copy strong {
+    font-size: 8.5px;
+  }
+}
+
+</style>
+
+
+<style id="ptw-hide-withdrawal-disclaimer">
+#withdrawalEligibilityNotice {
+  display: none !important;
+}
+</style>
+<style id="ptw-smaller-mobile-cards">
+/* Compact card sizing without changing layout or functionality */
+@media (max-width: 760px) {
+  .main {
+    padding: 12px 10px 20px !important;
+  }
+
+  .card {
+    padding: 11px 12px !important;
+    border-radius: 13px !important;
+  }
+
+  .stats,
+  .dashboard-lower-grid,
+  .quick-links,
+  .services-grid {
+    gap: 8px !important;
+  }
+
+  .welcome {
+    min-height: 0 !important;
+    padding: 16px !important;
+    border-radius: 15px !important;
+  }
+
+  .wallet-pocket {
+    min-height: 0 !important;
+    padding: 14px !important;
+  }
+
+  .wallet-pocket .pocket-value,
+  .stat-value {
+    font-size: clamp(19px, 5vw, 25px) !important;
+    line-height: 1.2 !important;
+  }
+
+  .wallet-pocket h2,
+  .card h2,
+  .card h3 {
+    margin-bottom: 6px !important;
+    line-height: 1.25 !important;
+  }
+
+  .wallet-action-card {
+    min-height: 78px !important;
+    padding: 11px !important;
+  }
+
+  .card p,
+  .pocket-note {
+    margin-top: 5px !important;
+    margin-bottom: 4px !important;
+    line-height: 1.4 !important;
+  }
+
+  .quick-links a,
+  .quick-links button {
+    min-height: 58px !important;
+    padding: 9px !important;
+  }
+}
+
+@media (max-width: 380px) {
+  .main {
+    padding: 10px 8px 16px !important;
+  }
+
+  .card {
+    padding: 9px 10px !important;
+  }
+
+  .stats,
+  .dashboard-lower-grid,
+  .quick-links,
+  .services-grid {
+    gap: 7px !important;
+  }
+
+  .wallet-action-card {
+    min-height: 70px !important;
+    padding: 9px !important;
+  }
+
+  .wallet-pocket .pocket-value,
+  .stat-value {
+    font-size: 19px !important;
+  }
+}
+</style>
+
+
+<style id="ptw-wallet-overview-smaller">
+/* Compact the complete wallet overview */
+@media (max-width: 760px) {
+  .stats#wallet {
+    gap: 8px !important;
+    margin-top: 10px !important;
+  }
+
+  .stats#wallet > .card {
+    padding: 8px 10px !important;
+    border-radius: 13px !important;
+    min-height: 0 !important;
+  }
+
+  .stats#wallet .wallet-pocket {
+    padding: 10px 12px !important;
+    min-height: 0 !important;
+  }
+
+  .stats#wallet .earnings-card {
+    padding: 8px 10px !important;
+    min-height: 66px !important;
+  }
+
+  .stats#wallet .wallet-action-card {
+    min-height: 54px !important;
+    padding: 10px 11px !important;
+  }
+
+  .stats#wallet .stat-value,
+  .stats#wallet .pocket-value {
+    font-size: clamp(17px, 4.5vw, 21px) !important;
+    line-height: 1.1 !important;
+    margin: 2px 0 !important;
+  }
+
+  .stats#wallet h2,
+  .stats#wallet h3 {
+    font-size: 14px !important;
+    line-height: 1.25 !important;
+    margin: 0 0 3px !important;
+  }
+
+  .stats#wallet p {
+    font-size: 11px !important;
+    line-height: 1.35 !important;
+    margin: 2px 0 !important;
+  }
+
+  .stats#wallet .wallet-action-card svg,
+  .stats#wallet .wallet-action-card i {
+    width: 18px !important;
+    height: 18px !important;
+  }
+}
+
+@media (max-width: 380px) {
+  .stats#wallet {
+    gap: 7px !important;
+  }
+
+  .stats#wallet > .card {
+    padding: 9px 10px !important;
+  }
+
+  .stats#wallet .wallet-pocket {
+    padding: 9px 10px !important;
+  }
+
+  .stats#wallet .wallet-action-card {
+    min-height: 50px !important;
+    padding: 7px 8px !important;
+  }
+
+  .stats#wallet .stat-value,
+  .stats#wallet .pocket-value {
+    font-size: 18px !important;
+  }
+}
+</style>
+
 </head>
 
 <body>
@@ -1064,36 +1843,6 @@
         <div class="topbar-right">
           <div class="status"><span class="status-dot"></span><span id="connectionStatus">Connecting</span></div>
 
-          <div class="ptw-menu-wrap" id="menuWrap">
-            <button class="ptw-menu-toggle" id="menuToggle"
-              type="button" aria-label="Open navigation menu"
-              aria-controls="menuPanel" aria-expanded="false">
-              <span aria-hidden="true">☰</span>
-            </button>
-            <nav class="ptw-menu-panel" id="menuPanel"
-              aria-label="Workspace menu" hidden>
-              <div class="ptw-menu-label">Workspace</div>
-              <a class="ptw-menu-link" href="/dashboard" aria-current="page"><span class="nav-icon">⌂</span>Dashboard</a>
-              <a class="ptw-menu-link" href="/dashboard/services"><span class="nav-icon">▦</span>Services</a>
-              <a class="ptw-menu-link" href="/dashboard/chat"><span class="nav-icon">◉</span>PRIMECHAT</a>
-<a class="ptw-menu-link" href="/dashboard/notifications"><span class="nav-icon"><img src="/assets/primetask-logo.png" width="19" height="19" alt="PrimeTask"></span><span>Notifications</span><span id="notificationCountBadge" aria-label="Unread notifications" hidden></span></a>
-              <a class="ptw-menu-link" href="/dashboard/wallet"><span class="nav-icon">◈</span>My Wallet</a>
-              <a class="ptw-menu-link" href="/dashboard/leaderboard"><span class="nav-icon">▤</span>Leaderboard</a>
-              <a class="ptw-menu-link" href="/dashboard/membership"><span class="nav-icon">▣</span>Membership</a>
-              <a class="ptw-menu-link" href="/dashboard/transactions"><span class="nav-icon">↕</span>Transactions</a>
-              <a class="ptw-menu-link" href="/dashboard/my-referrals"><span class="nav-icon">♧</span>My Referrals</a>
-              <a class="ptw-menu-link" href="/dashboard/profile"><span class="nav-icon">◉</span>My Profile</a>
-              <a class="ptw-menu-link" href="/dashboard/success-stories"><span class="nav-icon">✦</span>My Testimonial</a>
-              <a class="ptw-menu-link ptw-announcements-link" href="/dashboard/announcements"><span class="nav-icon" aria-hidden="true">▤</span><span>Platform Announcements</span></a>
-              <div class="ptw-menu-divider"></div>
-              <div class="ptw-menu-label">Account</div>
-              <a class="ptw-menu-link" href="/contact"><span class="nav-icon">✉</span>Support</a>
-              <a class="ptw-menu-link" href="/faq"><span class="nav-icon">?</span>Help Centre</a>
-              <a class="ptw-menu-link" href="/privacy"><span class="nav-icon">◇</span>Privacy</a>
-              <a class="ptw-menu-link" href="/terms"><span class="nav-icon">▤</span>Terms</a>
-              <button class="ptw-menu-link menu-signout" id="logoutBtn" type="button"><span class="nav-icon">↪</span>Sign Out</button>
-            </nav>
-          </div>
 
         </div>
       </header>
@@ -1112,6 +1861,7 @@
         </div>
       </section>
 
+
       <div class="section-heading">
         <div>
           <h3>Your wallet overview</h3>
@@ -1126,6 +1876,16 @@
             <span class="pocket-kicker"><span class="pocket-dot"></span> ACCOUNT BALANCE</span>
             <span class="pocket-chip">USD <strong>$</strong></span>
           </div>
+          <div class="stat-top">
+            <span class="stat-label">Current Balance</span>
+            <span class="stat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <rect x="3" y="6" width="18" height="15" rx="2"/>
+                <path d="M3 10h18M16 15h2"/>
+                <path d="M7 6V4h12"/>
+              </svg>
+            </span>
+          </div>
           <div class="stat-value pocket-value" id="availableBalance">Loading...</div>
           <div class="stat-foot pocket-foot">Funds currently available in your wallet</div>
         </article>
@@ -1133,7 +1893,14 @@
         <article class="card earnings-card">
           <div class="stat-top">
             <span class="stat-label">Total earnings</span>
-            <span class="stat-icon" aria-hidden="true">↗</span>
+            <span class="stat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"
+                   stroke="currentColor" stroke-width="1.8"
+                   stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 7v10M15 9.5c0-1.1-1.3-2-3-2s-3 .9-3 2 1.3 2 3 2 3 .9 3 2-1.3 2-3 2-3-.9-3-2"/>
+              </svg>
+            </span>
           </div>
           <div class="stat-value" id="totalEarnings">Loading...</div>
           <div class="stat-foot">Recorded earnings to date</div>
@@ -1142,7 +1909,10 @@
         <article class="card wallet-action-card">
           <button class="wallet-wide-action pocket-action-primary"
                   id="addFundsAction" type="button">
-            <span class="wallet-action-icon" aria-hidden="true">＋</span>
+            <span class="wallet-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24">
+                <path d="M4 7h16a2 2 0 0 1 2 2v10H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14"/>
+                <path d="M2 8h20M12 11v6M9 14h6"/>
+              </svg></span>
             <span class="wallet-action-copy">
               <strong>Fund Wallet</strong>
               <small>Add funds to your wallet</small>
@@ -1154,7 +1924,10 @@
         <article class="card wallet-action-card">
           <button class="wallet-wide-action"
                   id="withdrawAction" type="button" disabled>
-            <span class="wallet-action-icon withdrawal-icon" aria-hidden="true">↗</span>
+            <span class="wallet-action-icon withdrawal-icon" aria-hidden="true"><svg viewBox="0 0 24 24">
+                <path d="M4 7h16a2 2 0 0 1 2 2v10H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14"/>
+                <path d="M2 8h20M12 11v6M9 14l3 3 3-3"/>
+              </svg></span>
             <span class="wallet-action-copy">
               <strong>Withdraw Funds</strong>
               <small>Request a withdrawal</small>
@@ -1168,6 +1941,35 @@
         </article>
       </section>
 
+      <section class="quick-links" aria-label="Quick links">
+        <div class="quick-links-heading">
+          <h2>Quick Links</h2>
+          <span>Get things done faster</span>
+        </div>
+        <div class="quick-links-grid">
+          <a class="quick-link" href="/dashboard/wallet"><span class="quick-link-icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/></svg></span><span><strong>My Wallet</strong><small>Balance and funds</small></span><span class="quick-link-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span></a>
+          <a class="quick-link" href="/dashboard/services"><span class="quick-link-icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg></span><span><strong>Services</strong><small>Explore opportunities</small></span><span class="quick-link-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span></a>
+          <a class="quick-link" href="/dashboard/chat"><span class="quick-link-icon"><svg viewBox="0 0 24 24"><path d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="m3 7 9 7 9-7"/></svg></span><span><strong>PRIMECHAT</strong><small>Messages and support</small></span><span class="quick-link-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span></a>
+          <a class="quick-link" href="/dashboard/notifications"><span class="quick-link-icon"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></span><span><strong>Notifications</strong><small>Latest updates</small></span><span id="notificationCountBadge" aria-label="Unread notifications" hidden></span><span class="quick-link-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span></a>
+          <a class="quick-link" href="/dashboard/membership"><span class="quick-link-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2.5"/><path d="M5 17c1-2 2.3-3 4-3s3 1 4 3M15 9h3M15 13h3"/></svg></span><span><strong>Membership</strong><small>Plan and benefits</small></span><span class="quick-link-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span></a>
+          <a class="quick-link" href="/dashboard/transactions"><span class="quick-link-icon"><svg viewBox="0 0 24 24"><path d="M7 3v18M3 7l4-4 4 4M17 21V3m-4 14 4 4 4-4"/></svg></span><span><strong>Transactions</strong><small>Payment activity</small></span><span class="quick-link-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span></a>
+          <a class="quick-link" href="/dashboard/leaderboard"><span class="quick-link-icon"><svg viewBox="0 0 24 24"><path d="M4 20V10h4v10M10 20V4h4v16M16 20v-7h4v7"/></svg></span><span><strong>Leaderboard</strong><small>Your ranking</small></span><span class="quick-link-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span></a>
+          <a class="quick-link" href="/dashboard/my-referrals"><span class="quick-link-icon"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></span><span><strong>Referrals</strong><small>Your invitations</small></span><span class="quick-link-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span></a>
+
+          <a class="quick-link" href="/dashboard"><span class="quick-link-icon">⌂</span><span><strong>Dashboard</strong><small>Workspace overview</small></span><span class="quick-link-arrow">›</span></a>
+          <a class="quick-link" href="/dashboard/profile"><span class="quick-link-icon">◉</span><span><strong>My Profile</strong><small>Personal information</small></span><span class="quick-link-arrow">›</span></a>
+          <a class="quick-link" href="/dashboard/success-stories"><span class="quick-link-icon">✦</span><span><strong>My Testimonial</strong><small>Your success story</small></span><span class="quick-link-arrow">›</span></a>
+          <a class="quick-link" href="/dashboard/announcements"><span class="quick-link-icon">▤</span><span><strong>Announcements</strong><small>Platform updates</small></span><span class="quick-link-arrow">›</span></a>
+          <a class="quick-link" href="/contact"><span class="quick-link-icon">✉</span><span><strong>Support</strong><small>Contact our team</small></span><span class="quick-link-arrow">›</span></a>
+          <a class="quick-link" href="/faq"><span class="quick-link-icon">?</span><span><strong>Help Centre</strong><small>Guides and answers</small></span><span class="quick-link-arrow">›</span></a>
+          <a class="quick-link" href="/privacy"><span class="quick-link-icon">◇</span><span><strong>Privacy</strong><small>Privacy information</small></span><span class="quick-link-arrow">›</span></a>
+          <a class="quick-link" href="/terms"><span class="quick-link-icon">▤</span><span><strong>Terms</strong><small>Terms of service</small></span><span class="quick-link-arrow">›</span></a>
+          <button class="quick-link quick-link-button" id="logoutBtn" type="button"><span class="quick-link-icon">↪</span><span><strong>Sign Out</strong><small>End your session</small></span><span class="quick-link-arrow">›</span></button>
+        </div>
+      </section>
+
+
+      <div class="dashboard-lower-grid">
       <section class="lower-grid">
 
 
@@ -1184,46 +1986,10 @@
         </article>
       </section>
 
-      <section class="card" style="margin-top:16px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
-        <div><h2 style="margin:0;font-size:16px">Member leaderboard</h2><p class="panel-subtitle">View your published ranking and points breakdown.</p></div>
-        <a class="btn btn-secondary" href="/dashboard/leaderboard">View leaderboard →</a>
       </section>
 
-      <div class="section-heading">
-        <div>
-          <h3>Find your next opportunity</h3>
-          <p>Explore the services available in PrimeTask Workspace.</p>
-        </div>
-        <a class="muted-link" href="/dashboard/services">All services ↗</a>
+
       </div>
-
-      <section class="service-intro" aria-label="Service overview">
-        <a class="service-card" href="/dashboard/services/transcription">
-          <div class="service-emoji">🎧</div>
-          <div>
-            <h4>Transcription and note-taking</h4>
-            <p>Turn spoken information into clear, useful written work.</p>
-          </div>
-        </a>
-        <a class="service-card" href="/dashboard/services">
-          <div class="service-emoji">✍️</div>
-          <div>
-            <h4>Writing and data services</h4>
-            <p>Explore academic writing support and structured data tasks.</p>
-          </div>
-        </a>
-      </section>
-
-
-      <section class="card withdrawal-history" id="withdrawalHistory">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-          <h2>Withdrawal history</h2>
-          <button class="pocket-action" id="refreshWithdrawals" type="button">Refresh</button>
-        </div>
-        <div id="withdrawalList" aria-live="polite">
-          <p class="wallet-help">Loading withdrawal history...</p>
-        </div>
-      </section>
 
       <div class="wallet-modal" id="depositModal" hidden>
         <section class="wallet-modal-card" role="dialog" aria-modal="true" aria-labelledby="depositTitle">
@@ -1581,124 +2347,6 @@
       }
     });
 
-    function formatWalletDate(value) {
-      if (!value) return "Date unavailable";
-      const date = new Date(value);
-      return Number.isNaN(date.getTime()) ? "Date unavailable" : date.toLocaleString();
-    }
-
-    async function loadWithdrawalHistory() {
-      const list = $("withdrawalList");
-      const root = apiRoot();
-
-      if (!root) {
-        list.textContent = "API configuration is unavailable.";
-        return;
-      }
-
-      list.textContent = "Loading withdrawal history...";
-
-      try {
-        const data = await apiGet(root + "/wallet/withdrawals/mine");
-        const items = Array.isArray(data.withdrawals) ? data.withdrawals : [];
-        list.replaceChildren();
-
-        if (!items.length) {
-          const empty = document.createElement("p");
-          empty.className = "wallet-help";
-          empty.textContent = "You have not submitted any withdrawal requests.";
-          list.appendChild(empty);
-          return;
-        }
-
-        const wrapper = document.createElement("div");
-        wrapper.className = "withdrawal-table-wrap";
-
-        const table = document.createElement("table");
-        table.className = "withdrawal-table";
-
-        const thead = document.createElement("thead");
-        const headingRow = document.createElement("tr");
-
-        ["Reference", "Date", "Amount (USD)", "Payout (KES)", "Rate (KES/USD)", "Phone Number", "Status"].forEach(label => {
-          const th = document.createElement("th");
-          th.scope = "col";
-          th.textContent = label;
-          headingRow.appendChild(th);
-        });
-
-        thead.appendChild(headingRow);
-        table.appendChild(thead);
-
-        const tbody = document.createElement("tbody");
-
-        items.forEach(item => {
-          const row = document.createElement("tr");
-
-          const reference = item.reference ||
-            item.withdrawalReference ||
-            item.withdrawalId ||
-            item._id ||
-            item.id ||
-            "—";
-
-          const value = Number.isFinite(Number(item.amount))
-            ? Number(item.amount)
-            : (Number(item.amountCents) || 0) / 100;
-
-          const rawStatus = String(item.status || "unknown").toLowerCase();
-          const statusLabel = rawStatus
-            .replace(/[_-]+/g, " ")
-            .replace(/\b\w/g, c => c.toUpperCase());
-          const statusClass = rawStatus.replace(/[^a-z0-9_-]/g, "");
-
-          const values = [
-            { text: String(reference), className: "withdrawal-reference" },
-            { text: formatWalletDate(item.createdAt), className: "" },
-            { text: money(value), className: "withdrawal-amount" },
-            {
-              text: item.payoutAmountKes == null || !Number.isFinite(Number(item.payoutAmountKes))
-                ? "—"
-                : "KSh " + new Intl.NumberFormat("en-KE", { maximumFractionDigits: 0 }).format(Number(item.payoutAmountKes)),
-              className: "withdrawal-amount"
-            },
-            {
-              text: item.exchangeRateKesPerUsd == null || !Number.isFinite(Number(item.exchangeRateKesPerUsd))
-                ? "—"
-                : new Intl.NumberFormat("en-KE", { maximumFractionDigits: 4 }).format(Number(item.exchangeRateKesPerUsd)),
-              className: ""
-            },
-            { text: item.phoneNumber || "Phone unavailable", className: "withdrawal-phone" },
-            { text: statusLabel, className: "" }
-          ];
-
-          values.forEach((cell, index) => {
-            const td = document.createElement("td");
-
-            if (index === 6) {
-              const badge = document.createElement("span");
-              badge.className = "withdrawal-status status-" + statusClass;
-              badge.textContent = cell.text;
-              td.appendChild(badge);
-            } else {
-              td.textContent = cell.text;
-              if (cell.className) td.className = cell.className;
-            }
-
-            row.appendChild(td);
-          });
-
-          tbody.appendChild(row);
-        });
-
-        table.appendChild(tbody);
-        wrapper.appendChild(table);
-        list.appendChild(wrapper);
-      } catch (error) {
-        list.textContent = error.message || "Could not load withdrawal history.";
-      }
-    }
-
     let withdrawalMinimumAmount = 7.85;
     let withdrawalMaximumAmount = 500;
     let withdrawalQuoteTimer = null;
@@ -1757,7 +2405,7 @@
     });
 
     refreshWithdrawalQuote();
-    $("refreshWithdrawals").addEventListener("click", loadWithdrawalHistory);
+
 
     $("withdrawalForm").addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -1821,7 +2469,6 @@
 
         await Promise.allSettled([
           loadWallet(),
-          loadWithdrawalHistory()
         ]);
       } catch (error) {
         walletMessage("withdrawalMessage", error.message || "Withdrawal request failed.", "error");
@@ -2025,44 +2672,7 @@
     }
 
 
-    // Accessible hamburger dropdown: no dependencies or external libraries.
-    (() => {
-      const wrap = $("menuWrap");
-      const toggle = $("menuToggle");
-      const panel = $("menuPanel");
-      if (!wrap || !toggle || !panel) return;
 
-      const closeMenu = () => {
-        panel.hidden = true;
-        toggle.setAttribute("aria-expanded", "false");
-        toggle.setAttribute("aria-label", "Open navigation menu");
-      };
-
-      toggle.addEventListener("click", () => {
-        const opening = panel.hidden;
-        panel.hidden = !opening;
-        toggle.setAttribute("aria-expanded", String(opening));
-        toggle.setAttribute(
-          "aria-label",
-          opening ? "Close navigation menu" : "Open navigation menu"
-        );
-      });
-
-      document.addEventListener("click", event => {
-        if (!wrap.contains(event.target)) closeMenu();
-      });
-
-      document.addEventListener("keydown", event => {
-        if (event.key === "Escape") {
-          closeMenu();
-          toggle.focus();
-        }
-      });
-
-      panel.querySelectorAll("a").forEach(link => {
-        link.addEventListener("click", closeMenu);
-      });
-    })();
 
     const copyReferralButton = $("copyReferralLink");
     if (copyReferralButton) {
@@ -2087,13 +2697,48 @@
       }
     });
 
-    async function init() {
+    
+// PTW_QUICK_LINK_ACTIVE_STATE
+(() => {
+  const normalizePath = (value) => {
+    let path = value;
+
+    while (path.length > 1 && path.endsWith("/")) {
+      path = path.slice(0, -1);
+    }
+
+    if (path.toLowerCase().endsWith(".html")) {
+      path = path.slice(0, -5);
+    }
+
+    if (path === "/dashboard/index") {
+      path = "/dashboard";
+    }
+
+    return path;
+  };
+
+  const currentPath = normalizePath(window.location.pathname);
+
+  document.querySelectorAll(".quick-links-grid a.quick-link[href]").forEach((link) => {
+    const targetPath = normalizePath(
+      new URL(link.href, window.location.origin).pathname
+    );
+
+    if (targetPath === currentPath) {
+      link.setAttribute("aria-current", "page");
+    } else {
+      link.removeAttribute("aria-current");
+    }
+  });
+})();
+
+async function init() {
       // Start independent dashboard requests together so a slow profile
       // response cannot leave the wallet overview stuck on "Loading...".
       await Promise.allSettled([
         loadProfile(),
         loadWallet(),
-        loadWithdrawalHistory()
       ]);
     }
 

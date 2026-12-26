@@ -10,138 +10,476 @@
 <title>My Referrals | PrimeTask Workspace</title>
 <script src="../assets/js/config.js"></script>
 <style>
-:root{color-scheme:dark;--bg:#050b18;--panel:#0c1729;--blue:#3984ff;--text:#f5f8ff;--muted:#aab8cd;--border:rgba(255,255,255,.11)}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 Arial,Helvetica,sans-serif}
-a{color:inherit;text-decoration:none}button,input{font:inherit}
-.app{min-height:100vh;display:block;}
-.sidebar{width:245px;flex-shrink:0;padding:24px 15px;background:#08101f;border-right:1px solid var(--border);display:flex;flex-direction:column}
-.brand{display:flex;align-items:center;gap:11px;padding:5px 8px 28px;font-weight:800}
-.brand-mark{width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(135deg,#3984ff,#1646a0)}
-.brand-sub{font-size:10px;letter-spacing:2px;color:var(--muted)}
-.nav-label{margin:15px 10px 8px;color:#7f93ad;font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase}
-.nav-link{display:block;margin:4px 0;padding:11px 12px;border:1px solid transparent;border-radius:9px;color:var(--muted);text-align:left;width:100%;background:transparent;cursor:pointer}
-.nav-link:hover,.nav-link.active{color:white;background:rgba(57,132,255,.13);border-color:rgba(57,132,255,.25)}
-.nav-icon{display:inline-block;width:28px}
-.sidebar-note{margin-top:auto;padding:15px 10px 0;color:var(--muted);font-size:12px}
-.sidebar-note strong{display:block;color:white}
-.main{flex:1;min-width:0;padding:34px;max-width:1400px}
-.topbar{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:28px}
-.eyebrow{color:#93c5fd;font-size:12px;text-transform:uppercase;letter-spacing:1.5px}
-h1{margin:5px 0;font-size:clamp(25px,4vw,34px)}
-h2,h3,p{margin-top:0}
-.muted{color:var(--muted)}
-.avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:#1e3a5f;color:#bfdbfe;font-weight:800}
-.card{padding:22px;margin-bottom:22px;border:1px solid var(--border);border-radius:16px;background:linear-gradient(145deg,#0c1729,#091323)}
-.panel-title{margin:0 0 5px;font-size:19px}
-.panel-subtitle{margin:0;color:var(--muted);font-size:13px}
-.referral-header{display:flex;justify-content:space-between;gap:12px}
-.referral-mark{width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:#1e3a5f;color:#bfdbfe;font-size:23px}
-.referral-link-row{display:flex;gap:10px;margin-top:18px}
-.referral-link-row input{width:100%;min-width:0;padding:12px;border:1px solid #334155;border-radius:10px;background:#050b16;color:#dbeafe}
-.btn{padding:11px 15px;border:0;border-radius:9px;background:#2563eb;color:white;font-weight:700;cursor:pointer;white-space:nowrap}
-.btn:disabled{opacity:.55;cursor:not-allowed}
-.feedback{min-height:22px;margin:9px 0 0;color:#93c5fd;font-size:13px;overflow-wrap:anywhere}
-.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
-.stat{padding:16px;border:1px solid var(--border);border-radius:12px;background:#0b1424}
-.stat-label,.stat-foot{display:block;color:var(--muted);font-size:12px}
-.stat strong{display:block;margin:8px 0;font-size:23px;overflow-wrap:anywhere}
-.disclaimer{margin:16px 0 0;color:#94a3b8;font-size:12px}
-.level-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:18px 0}
-.level-btn{padding:12px 6px;border:1px solid var(--border);border-radius:12px;background:#0b1424;color:#cbd5e1;cursor:pointer}
-.level-btn strong{display:block;margin-top:5px;font-size:18px;color:white}
-.level-btn[aria-pressed="true"]{border-color:#60a5fa;background:#1e3a5f;color:#bfdbfe}
-.network-status{color:#93c5fd;font-size:13px}
-.network-list{display:grid;gap:10px}
-.member{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;border:1px solid var(--border);border-radius:12px;background:#0b1424}
-.member-name{font-weight:700;overflow-wrap:anywhere}
-.member-meta{margin-top:4px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
-.member-status{flex-shrink:0;padding:4px 8px;border-radius:99px;background:#263449;color:#cbd5e1;font-size:11px;text-transform:capitalize}
-.member-status.active{background:#123524;color:#86efac}
-.warning{color:#fbbf24;font-size:12px}
-.notice{margin-bottom:18px;color:#fca5a5;font-size:13px}
+:root {
+  color-scheme: light;
+  --bg: #f3f7f1;
+  --surface: #ffffff;
+  --forest: #103d2d;
+  --green: #16845b;
+  --emerald: #35a875;
+  --soft: #dcefe3;
+  --text: #20352a;
+  --muted: #748477;
+  --border: #e3ebe3;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.6 Arial, Helvetica, sans-serif;
+}
+a { color: inherit; text-decoration: none; }
+button, input { font: inherit; }
+[hidden] { display: none !important; }
 
-.network-toolbar{display:flex;justify-content:space-between;align-items:center;gap:15px;margin:24px 0 14px}
-.table-heading{font-size:16px;margin:0 0 4px}
-.network-search{width:min(280px,100%);padding:11px 13px;border:1px solid #334155;border-radius:10px;background:#071120;color:#f5f8ff;outline:none}
-.network-search:focus{border-color:#60a5fa;box-shadow:0 0 0 3px rgba(96,165,250,.13)}
-.table-wrap{width:100%;overflow-x:auto;border:1px solid var(--border);border-radius:13px;background:#091323}
-.network-table{width:100%;border-collapse:collapse;min-width:650px;text-align:left}
-.network-table th{padding:14px 16px;background:#101f35;color:#9fb2cc;font-size:11px;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap}
-.network-table td{padding:15px 16px;border-top:1px solid var(--border);font-size:13px;vertical-align:middle}
-.network-table tbody tr:hover{background:rgba(57,132,255,.055)}
-.table-member-name{font-weight:700;color:#f5f8ff}
-.table-member-meta{font-size:11px;color:var(--muted);margin-top:3px}
-.table-username{color:#93c5fd}
-.table-date{color:#cbd5e1;white-space:nowrap}
-.table-phone{color:#cbd5e1;white-space:nowrap}
-.table-whatsapp{color:#86efac;font-weight:700;white-space:nowrap}
-.table-membership{color:#cbd5e1;white-space:nowrap}
-.table-empty{text-align:center;color:var(--muted);padding:30px!important}
-.member-status{display:inline-block;padding:5px 10px;border-radius:99px;background:#263449;color:#cbd5e1;font-size:11px;text-transform:capitalize;white-space:nowrap}
-.member-status.active{background:#123524;color:#86efac}
-@media(max-width:600px){.network-toolbar{align-items:stretch;flex-direction:column}.network-search{width:100%}.level-tabs{margin-bottom:14px}.network-table th,.network-table td{padding:12px}}
+.app { min-height: 100vh; }
+.main {
+  width: min(1160px, 100%);
+  margin: 0 auto;
+  padding: 34px 28px 70px;
+}
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 27px;
+  padding-right: 54px;
+}
+.eyebrow {
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+}
+h1 {
+  margin: 5px 0;
+  font-size: clamp(27px, 4vw, 36px);
+  letter-spacing: -1.2px;
+  color: var(--forest);
+}
+h2, h3, p { margin-top: 0; }
+.muted { color: var(--muted); }
+.avatar {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--forest);
+  font-weight: 800;
+}
+.notice {
+  margin-bottom: 14px;
+  color: #a34c35;
+  font-size: 13px;
+}
 
+/* Main referral panel */
+.referral-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 29px;
+  margin-bottom: 20px;
+  border-radius: 22px;
+  background: linear-gradient(125deg, #103d2d 0%, #176345 58%, #23875e 100%);
+  color: white;
+  box-shadow: 0 13px 32px rgba(16,61,45,.13);
+}
+.referral-hero::after {
+  content: "";
+  position: absolute;
+  width: 270px;
+  height: 270px;
+  right: -75px;
+  top: -130px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 50%;
+  box-shadow: 0 0 0 35px rgba(255,255,255,.035),
+              0 0 0 75px rgba(255,255,255,.025);
+  pointer-events: none;
+}
+.hero-content { position: relative; z-index: 1; }
+.hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+}
+.hero-label {
+  color: #c1e8d0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+.referral-hero h2 {
+  margin: 8px 0 5px;
+  font-size: clamp(23px, 4vw, 31px);
+  letter-spacing: -.7px;
+}
+.hero-description {
+  max-width: 480px;
+  margin: 0;
+  color: #d1e8d9;
+  font-size: 13px;
+}
+.referral-mark {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 15px;
+  background: rgba(255,255,255,.10);
+  color: white;
+  font-size: 24px;
+}
+.link-label {
+  display: block;
+  margin: 27px 0 9px;
+  color: #d4eadc;
+  font-size: 12px;
+  font-weight: 700;
+}
+.referral-link-row {
+  display: flex;
+  gap: 9px;
+  padding: 7px;
+  border: 1px solid rgba(255,255,255,.17);
+  border-radius: 13px;
+  background: rgba(0,0,0,.17);
+}
+.referral-link-row input {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 10px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: white;
+  font-size: 13px;
+}
+.referral-link-row input::placeholder { color: #c0d9ca; }
+.btn {
+  padding: 11px 18px;
+  border: 0;
+  border-radius: 9px;
+  background: #e5f5e9;
+  color: #124c35;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:hover { background: white; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn-secondary {
+  border: 1px solid rgba(255,255,255,.3);
+  background: transparent;
+  color: white;
+}
+.btn-secondary:hover {
+  background: rgba(255,255,255,.12);
+  color: white;
+}
+.feedback {
+  min-height: 21px;
+  margin: 10px 0 0;
+  color: #d3eddd;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.hero-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+  margin-top: 20px;
+  padding-top: 17px;
+  border-top: 1px solid rgba(255,255,255,.15);
+}
+.hero-detail {
+  color: #d1e8d9;
+  font-size: 12px;
+}
+.hero-detail strong {
+  display: block;
+  margin-top: 3px;
+  color: white;
+  font-size: 14px;
+}
 
-.whatsapp-support{position:fixed;right:22px;bottom:22px;z-index:9000;display:flex;align-items:center;gap:9px;padding:13px 18px;border-radius:999px;background:#168b50;color:#fff;font-weight:700;font-size:13px;box-shadow:0 8px 25px rgba(0,0,0,.35)}
-.whatsapp-support:hover{background:#20a461}
-.whatsapp-support[hidden]{display:none!important}
-.whatsapp-support span:first-child{font-size:19px}
-@media(max-width:480px){.whatsapp-support{right:14px;bottom:14px;padding:13px 16px}}
+/* Network overview */
+.section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 28px 0 14px;
+}
+.section-heading h2 {
+  margin: 0 0 3px;
+  color: var(--forest);
+  font-size: 20px;
+}
+.section-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.network-overview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  gap: 13px;
+  margin-bottom: 23px;
+}
+.overview-card {
+  min-width: 0;
+  padding: 17px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--surface);
+  box-shadow: 0 3px 12px rgba(30,65,42,.025);
+}
+.overview-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.overview-label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.overview-icon {
+  width: 31px;
+  height: 31px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--soft);
+  color: var(--green);
+  font-size: 15px;
+}
+.overview-card strong {
+  display: block;
+  margin-top: 12px;
+  color: var(--forest);
+  font-size: 26px;
+  line-height: 1.2;
+}
+.overview-foot {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 11px;
+}
 
-[hidden]{display:none!important}
-@media(max-width:760px){.app{display:block}.sidebar{width:100%;padding:12px;border-right:0;border-bottom:1px solid var(--border)}.brand{padding-bottom:10px}.sidebar nav{display:flex;flex-wrap:wrap;gap:4px}.nav-label,.sidebar-note{display:none}.nav-link{width:auto;margin:0;padding:9px;font-size:12px}.nav-icon{width:auto;margin-right:5px}.main{padding:20px 14px}.card{padding:17px}}
-@media(max-width:420px){.referral-link-row{flex-direction:column}.referral-link-row .btn{width:100%}.level-tabs{gap:5px}.level-btn{font-size:11px;padding:10px 3px}.level-btn strong{font-size:16px}.member{align-items:flex-start}.stats{grid-template-columns:1fr}}
+/* Network panel */
+.card {
+  padding: 23px;
+  margin-bottom: 20px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 4px 16px rgba(30,65,42,.025);
+}
+.panel-title {
+  margin: 0 0 5px;
+  color: var(--forest);
+  font-size: 19px;
+}
+.panel-subtitle {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.level-tabs {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 9px;
+  margin: 21px 0;
+}
+.level-btn {
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #f8faf7;
+  color: var(--muted);
+  cursor: pointer;
+  text-align: left;
+  font-size: 12px;
+}
+.level-btn strong {
+  display: block;
+  margin-top: 5px;
+  color: var(--forest);
+  font-size: 21px;
+}
+.level-btn[aria-pressed="true"] {
+  border-color: #8ac6a2;
+  background: #e8f5eb;
+  color: var(--green);
+}
+.level-btn[aria-pressed="true"] strong { color: var(--green); }
+.network-status {
+  margin: 0 0 12px;
+  color: var(--green);
+  font-size: 12px;
+}
+.warning {
+  color: #a66a23;
+  font-size: 12px;
+}
+.network-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin: 24px 0 14px;
+}
+.table-heading {
+  margin: 0 0 3px;
+  color: var(--forest);
+  font-size: 15px;
+}
+.network-search {
+  width: min(280px,100%);
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #f8faf7;
+  color: var(--text);
+  outline: none;
+}
+.network-search:focus {
+  border-color: #65ad83;
+  box-shadow: 0 0 0 3px rgba(53,168,117,.1);
+}
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.network-table {
+  width: 100%;
+  min-width: 650px;
+  border-collapse: collapse;
+  text-align: left;
+}
+.network-table th {
+  padding: 14px;
+  background: #eff6ef;
+  color: #587363;
+  font-size: 10px;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.network-table td {
+  padding: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  vertical-align: middle;
+}
+.network-table tbody tr:hover { background: #f7faf6; }
+.table-member-name { color: var(--forest); font-weight: 700; }
+.table-member-meta { margin-top: 3px; color: var(--muted); font-size: 10px; }
+.table-username { color: var(--green); }
+.table-date, .table-phone, .table-membership {
+  color: #647568;
+  white-space: nowrap;
+}
+.table-whatsapp {
+  color: var(--green);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.table-empty {
+  padding: 30px !important;
+  color: var(--muted);
+  text-align: center;
+}
+.member-status {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 99px;
+  background: #f1f2ed;
+  color: #6d796e;
+  font-size: 10px;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+.member-status.active {
+  background: #e1f4e6;
+  color: #16804e;
+}
+.disclaimer {
+  margin: 17px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+.whatsapp-support {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 13px 18px;
+  border-radius: 999px;
+  background: #168b50;
+  color: white;
+  font-weight: 700;
+  font-size: 12px;
+  box-shadow: 0 8px 25px rgba(0,0,0,.15);
+}
+.whatsapp-support[hidden] { display: none !important; }
 
-
-/* PrimeTask shared dropdown navigation */
+/* Navigation */
 .ptw-menu-wrap {
   position: fixed;
   top: 18px;
   right: 20px;
   z-index: 9999;
-  font-family: inherit;
 }
 .ptw-menu-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 42px;
-  height: 42px;
-  padding: 0;
-  border: 1px solid #29415f;
+  width: 43px;
+  height: 43px;
+  border: 1px solid #d6e6d8;
   border-radius: 12px;
-  background: #0b1a30;
-  color: #e8eef8;
-  box-shadow: 0 5px 16px rgba(0,0,0,.18);
+  background: white;
+  color: var(--forest);
+  box-shadow: 0 5px 16px rgba(0,0,0,.07);
   cursor: pointer;
   font-size: 21px;
-}
-.ptw-menu-toggle:hover { background: #122642; }
-.ptw-menu-toggle:focus-visible,
-.ptw-menu-link:focus-visible,
-.ptw-signout:focus-visible {
-  outline: 3px solid #8ab4ff;
-  outline-offset: 2px;
 }
 .ptw-menu-panel {
   position: absolute;
   top: calc(100% + 9px);
   right: 0;
-  width: min(270px, calc(100vw - 32px));
-  max-height: min(75vh, 560px);
+  width: min(270px,calc(100vw - 32px));
+  max-height: min(75vh,560px);
   overflow-y: auto;
   padding: 9px;
-  border: 1px solid #20334d;
+  border: 1px solid var(--border);
   border-radius: 15px;
-  background: #0b1a30;
-  box-shadow: 0 14px 38px rgba(0,0,0,.35);
+  background: white;
+  box-shadow: 0 14px 38px rgba(0,0,0,.13);
 }
 .ptw-menu-panel[hidden] { display: none !important; }
 .ptw-menu-heading {
-  padding: 9px 11px 11px;
-  color: #9aacc4;
-  font-size: 11px;
+  padding: 9px 11px;
+  color: var(--muted);
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: .12em;
   text-transform: uppercase;
@@ -153,63 +491,69 @@ h2,h3,p{margin-top:0}
   padding: 11px 12px;
   margin: 2px 0;
   border-radius: 9px;
-  color: #c5d2e4;
-  text-decoration: none;
-  font-size: 14px;
+  color: #53675a;
+  font-size: 13px;
   font-weight: 600;
 }
 .ptw-menu-icon {
-  display: inline-flex;
   width: 23px;
+  display: inline-flex;
   justify-content: center;
-  color: #9aacc4;
+  color: #789181;
   font-size: 17px;
 }
-.ptw-menu-link:hover { background: #122642; }
+.ptw-menu-link:hover,
 .ptw-menu-link[aria-current="page"] {
-  background: #17365d;
-  color: #8ab4ff;
+  background: #e8f5eb;
+  color: var(--green);
 }
-.ptw-menu-link[aria-current="page"] .ptw-menu-icon {
-  color: #8ab4ff;
-}
-.ptw-menu-divider {
-  height: 1px;
-  margin: 8px 4px;
-  background: #20334d;
-}
+.ptw-menu-link[aria-current="page"] .ptw-menu-icon { color: var(--green); }
+.ptw-menu-divider { height: 1px; margin: 8px 4px; background: var(--border); }
 .ptw-signout {
   display: flex;
   width: 100%;
-  align-items: center;
   gap: 11px;
   padding: 11px 12px;
   border: 0;
   border-radius: 9px;
   background: transparent;
-  color: #ffaaa4;
+  color: #b34d42;
   text-align: left;
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
 }
-.ptw-signout:hover { background: #35212b; }
-@media(max-width:480px) {
+.ptw-signout:hover { background: #fff0ed; }
+.ptw-menu-toggle:focus-visible,
+.ptw-menu-link:focus-visible,
+.ptw-signout:focus-visible {
+  outline: 3px solid #8ac6a2;
+  outline-offset: 2px;
+}
+
+@media(max-width:760px) {
+  .main { padding: 24px 16px 65px; }
+  .topbar { padding-right: 48px; }
+  .network-overview { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .card { padding: 18px; }
+  .referral-hero { padding: 23px 19px; }
+}
+@media(max-width:520px) {
+  .main { padding: 18px 13px 65px; }
+  .topbar { margin-bottom: 21px; }
+  .topbar .muted { max-width: 270px; font-size: 12px; }
+  .referral-link-row { flex-wrap: wrap; }
+  .referral-link-row input { flex-basis: 100%; padding: 9px; }
+  .referral-link-row .btn { flex: 1; }
+  .hero-bottom { gap: 16px; }
+  .network-toolbar { align-items: stretch; flex-direction: column; }
+  .network-search { width: 100%; }
+  .level-tabs { gap: 6px; }
+  .level-btn { padding: 10px 8px; }
+  .level-btn strong { font-size: 18px; }
   .ptw-menu-wrap { top: 10px; right: 10px; }
-  .ptw-menu-toggle { width: 40px; height: 40px; }
 }
-
-/* PrimeTask shared logo: preserve the original image proportions. */
-.logo img, .brand-mark img, .brandmark img,
-.brand-orb img, .hero-mark img, .mark img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  border-radius: inherit;
-}
-
 </style>
 <link rel="icon" type="image/svg+xml" href="/assets/primetask-logo.svg">
 </head>
@@ -234,51 +578,147 @@ h2,h3,p{margin-top:0}
 
 <div class="app">
 <main class="main">
+
   <header class="topbar">
-    <div><div class="eyebrow">PrimeTask Workspace</div><h1>My Referrals</h1><p class="muted">Share your link and keep track of your referral network.</p></div>
+    <div>
+      <div class="eyebrow">PrimeTask Workspace</div>
+      <h1>Referrals Hub</h1>
+      <p class="muted">Build your network. Invite people. Grow together.</p>
+    </div>
     <div class="avatar" id="userAvatar">P</div>
   </header>
+
   <div class="notice" id="notice" role="status"></div>
 
-  <section class="card" aria-labelledby="referralTitle">
-    <div class="referral-header">
-      <div><h2 class="panel-title" id="referralTitle">Your personal referral link</h2><p class="panel-subtitle">Your username identifies you as the sponsor.</p></div>
-      <div class="referral-mark" aria-hidden="true">♧</div>
+  <section class="referral-hero" aria-labelledby="referralTitle">
+    <div class="hero-content">
+      <div class="hero-top">
+        <div>
+          <div class="hero-label">Your referral programme</div>
+          <h2 id="referralTitle">Grow your circle.</h2>
+          <p class="hero-description">
+            Invite people to PrimeTask Workspace using your personal referral link.
+          </p>
+        </div>
+        <div class="referral-mark" aria-hidden="true">♧</div>
+      </div>
+
+      <label class="link-label" for="referralLink">YOUR PERSONAL REFERRAL LINK</label>
+      <div class="referral-link-row">
+        <input id="referralLink" type="text" readonly
+          placeholder="Loading your referral link..." autocomplete="off">
+        <button class="btn" id="copyReferralLink" type="button" disabled>
+          Copy link
+        </button>
+        <button class="btn btn-secondary" id="shareReferralLink" type="button" disabled>
+          Share
+        </button>
+      </div>
+
+      <p class="feedback" id="referralFeedback" role="status" aria-live="polite">
+        Loading your referral information...
+      </p>
+
+      <div class="hero-bottom">
+        <div class="hero-detail">
+          Your sponsor
+          <strong id="referralSponsor">Loading...</strong>
+        </div>
+        <div class="hero-detail">
+          Direct referrals
+          <strong id="directReferralCount">—</strong>
+        </div>
+      </div>
     </div>
-    <div class="referral-link-row">
-      <label for="referralLink" hidden>Your referral link</label>
-      <input id="referralLink" type="text" readonly placeholder="Loading your referral link..." autocomplete="off">
-      <button class="btn" id="copyReferralLink" type="button" disabled>Copy link</button>
+  </section>
+
+  <div class="section-heading">
+    <div>
+      <h2>Your network overview</h2>
+      <p>Members connected through your referral chain.</p>
     </div>
-    <p class="feedback" id="referralFeedback" role="status">Loading your referral information...</p>
-    <div class="stats">
-      <div class="stat"><span class="stat-label">Direct referrals</span><strong id="directReferralCount">—</strong><span class="stat-foot">Accounts directly sponsored by you</span></div>
-      <div class="stat"><span class="stat-label">Your sponsor</span><strong id="referralSponsor">—</strong><span class="stat-foot">The member who referred you</span></div>
+  </div>
+
+  <section class="network-overview" aria-label="Referral network statistics">
+    <div class="overview-card">
+      <div class="overview-top">
+        <span class="overview-label">Level 1</span>
+        <span class="overview-icon">01</span>
+      </div>
+      <strong id="networkCount1">—</strong>
+      <span class="overview-foot">Direct network</span>
     </div>
-    <p class="disclaimer">Referral counts are not commission earnings. Eligible purchases, approved rates and payout limits determine any future commissions.</p>
+
+    <div class="overview-card">
+      <div class="overview-top">
+        <span class="overview-label">Level 2</span>
+        <span class="overview-icon">02</span>
+      </div>
+      <strong id="networkCount2">—</strong>
+      <span class="overview-foot">Second level</span>
+    </div>
+
+    <div class="overview-card">
+      <div class="overview-top">
+        <span class="overview-label">Level 3</span>
+        <span class="overview-icon">03</span>
+      </div>
+      <strong id="networkCount3">—</strong>
+      <span class="overview-foot">Third level</span>
+    </div>
+
+    <div class="overview-card">
+      <div class="overview-top">
+        <span class="overview-label">Level 4</span>
+        <span class="overview-icon">04</span>
+      </div>
+      <strong id="networkCount4">—</strong>
+      <span class="overview-foot">Fourth level</span>
+    </div>
   </section>
 
   <section class="card" aria-labelledby="networkTitle">
-    <h2 class="panel-title" id="networkTitle">My four-level network</h2>
-    <p class="panel-subtitle">Explore the members connected to you through your referral chain.</p>
+    <h2 class="panel-title" id="networkTitle">Your referral network</h2>
+    <p class="panel-subtitle">
+      Explore members connected to you across four network levels.
+    </p>
+
     <div class="level-tabs" role="group" aria-label="Filter network by level">
-      <button class="level-btn" type="button" data-network-level="1" aria-pressed="true">Level 1<strong id="networkCount1">—</strong></button>
-      <button class="level-btn" type="button" data-network-level="2" aria-pressed="false">Level 2<strong id="networkCount2">—</strong></button>
-      <button class="level-btn" type="button" data-network-level="3" aria-pressed="false">Level 3<strong id="networkCount3">—</strong></button>
-      <button class="level-btn" type="button" data-network-level="4" aria-pressed="false">Level 4<strong id="networkCount4">—</strong></button>
+      <button class="level-btn" type="button"
+        data-network-level="1" aria-pressed="true">
+        Level 1<strong id="networkTabCount1">—</strong>
+      </button>
+      <button class="level-btn" type="button"
+        data-network-level="2" aria-pressed="false">
+        Level 2<strong id="networkTabCount2">—</strong>
+      </button>
+      <button class="level-btn" type="button"
+        data-network-level="3" aria-pressed="false">
+        Level 3<strong id="networkTabCount3">—</strong>
+      </button>
+      <button class="level-btn" type="button"
+        data-network-level="4" aria-pressed="false">
+        Level 4<strong id="networkTabCount4">—</strong>
+      </button>
     </div>
-    <p class="network-status" id="networkStatus" role="status" aria-live="polite">Loading your network...</p>
+
+    <p class="network-status" id="networkStatus" role="status" aria-live="polite">
+      Loading your network...
+    </p>
     <p class="warning" id="networkWarning" hidden></p>
-    
+
     <div class="network-toolbar">
       <div>
         <h3 class="table-heading">Network members</h3>
-        <p class="panel-subtitle">Members connected at the selected level, with contact and current membership details.</p>
+        <p class="panel-subtitle">
+          Contact and membership details for the selected level.
+        </p>
       </div>
       <input id="networkSearch" class="network-search"
         type="search" placeholder="Search members..." autocomplete="off"
         aria-label="Search network members">
     </div>
+
     <div class="table-wrap">
       <table class="network-table">
         <thead>
@@ -298,17 +738,21 @@ h2,h3,p{margin-top:0}
       </table>
     </div>
 
+    <p class="disclaimer">
+      Referral network counts are not commission earnings. Eligible purchases,
+      approved rates and payout limits determine any applicable commissions.
+    </p>
   </section>
 
-<a id="whatsappSupport" class="whatsapp-support" href="#" target="_blank"
-   rel="noopener noreferrer" aria-label="Chat with PrimeTask support on WhatsApp"
-   hidden>
-  <span aria-hidden="true">◉</span>
-  <span>WhatsApp support</span>
-</a>
+  <a id="whatsappSupport" class="whatsapp-support" href="#" target="_blank"
+    rel="noopener noreferrer" aria-label="Chat with PrimeTask support on WhatsApp"
+    hidden>
+    <span aria-hidden="true">◉</span>
+    <span>WhatsApp support</span>
+  </a>
+
 </main>
 </div>
-
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -319,17 +763,38 @@ function apiRoot() {
 }
 
 async function apiGet(url) {
-  const response = await fetch(url, {
-    method: "GET",
-    credentials: "include",
-    headers: { Accept: "application/json" }
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+
+  let response;
+
+  try {
+    response = await fetch(url, {
+      method: "GET",
+      credentials: "include",
+      headers: { Accept: "application/json" },
+      signal: controller.signal
+    });
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error("The API request timed out. Please refresh and try again.");
+    }
+    throw new Error("Could not reach the PrimeTask API: " + error.message);
+  } finally {
+    clearTimeout(timeout);
+  }
+
   if (response.status === 401) {
     window.location.replace("/auth/login");
     throw new Error("Your session has expired. Please sign in again.");
   }
+
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.message || "The request could not be completed.");
+
+  if (!response.ok) {
+    throw new Error(data.message || `API request failed (${response.status}).`);
+  }
+
   return data;
 }
 
@@ -364,11 +829,20 @@ async function loadReferral() {
     const referralUsername =
       typeof referral.username === "string" ? referral.username.trim() : "";
 
-    // Always generate the current referral URL format.
-    // Ignore older referral URLs returned by the API.
-    const referralLink = /^[a-z0-9_]{3,30}$/i.test(referralUsername)
-      ? window.location.origin + "/auth/register/" + encodeURIComponent(referralUsername)
-      : "";
+    // Use the canonical referral URL generated by the backend.
+    const referralLink =
+      typeof referral.referralLink === "string"
+        ? referral.referralLink.trim()
+        : "";
+
+    if (
+      !referralUsername ||
+      !/^https?:\/\//i.test(referralLink)
+    ) {
+      throw new Error(
+        "The referral API did not return a valid referral URL."
+      );
+    }
 
     if (!referralLink) {
       throw new Error("The server did not return a usable referral link.");
@@ -376,6 +850,7 @@ async function loadReferral() {
 
     $("referralLink").value = referralLink;
     $("copyReferralLink").disabled = false;
+    $("shareReferralLink").disabled = false;
     $("directReferralCount").textContent =
       Number.isFinite(Number(referral.directReferrals)) ? String(Number(referral.directReferrals)) : "0";
     $("referralSponsor").textContent = referral.sponsor
@@ -384,6 +859,8 @@ async function loadReferral() {
     feedback.textContent = "Your referral link is ready to share.";
   } catch (error) {
     if (String(error.message).includes("session has expired")) return;
+    $("referralLink").value = "";
+    $("referralLink").placeholder = "Referral link unavailable";
     feedback.textContent = error.message || "Could not load referral information.";
     $("directReferralCount").textContent = "Unavailable";
     $("referralSponsor").textContent = "Unavailable";
@@ -553,8 +1030,10 @@ async function loadReferralNetwork() {
     referralNetworkLevels = levels;
     [1, 2, 3, 4].forEach(level => {
       const entry = levels.find(item => item.level === level);
-      $(`networkCount${level}`).textContent =
-        !entry || entry.total === null || entry.total === undefined ? "—" : Number(entry.total).toLocaleString();
+      const count = !entry || entry.total === null || entry.total === undefined
+        ? "—" : Number(entry.total).toLocaleString();
+      $(`networkCount${level}`).textContent = count;
+      $(`networkTabCount${level}`).textContent = count;
     });
     if (result.success !== true || levels.length !== 4) {
       throw new Error(result.message || "The network response was incomplete.");
@@ -568,7 +1047,10 @@ async function loadReferralNetwork() {
     if (String(error.message).includes("session has expired")) return;
     status.textContent = error.message || "Your network could not be loaded.";
     $("networkMembers").replaceChildren();
-    [1, 2, 3, 4].forEach(level => { $(`networkCount${level}`).textContent = "—"; });
+    [1, 2, 3, 4].forEach(level => {
+      $(`networkCount${level}`).textContent = "—";
+      $(`networkTabCount${level}`).textContent = "—";
+    });
   }
 }
 
@@ -600,6 +1082,33 @@ document.querySelectorAll("[data-network-level]").forEach(button => {
 });
 $("networkSearch")?.addEventListener("input", () => renderNetworkLevel(selectedNetworkLevel));
 $("copyReferralLink").addEventListener("click", copyReferralLink);
+
+$("shareReferralLink").addEventListener("click", async () => {
+  const link = $("referralLink").value;
+  const feedback = $("referralFeedback");
+
+  if (!link) {
+    feedback.textContent = "Your referral link has not loaded yet.";
+    return;
+  }
+
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: "Join PrimeTask Workspace",
+        text: "Join me on PrimeTask Workspace.",
+        url: link
+      });
+      feedback.textContent = "Referral link shared successfully.";
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        feedback.textContent = "Sharing was unavailable. You can copy your link instead.";
+      }
+    }
+  } else {
+    await copyReferralLink();
+  }
+});
 $("logoutBtn").addEventListener("click", async () => {
   const root = apiRoot();
   try {
@@ -628,8 +1137,11 @@ if (/^[1-9][0-9]{7,14}$/.test(WHATSAPP_SUPPORT_NUMBER)) {
 }
 
 async function init() {
-  await loadProfile();
-  await Promise.allSettled([loadReferral(), loadReferralNetwork()]);
+  await Promise.allSettled([
+    loadProfile(),
+    loadReferral(),
+    loadReferralNetwork()
+  ]);
 }
 init();
 </script>

@@ -865,6 +865,103 @@
 }
 </style>
 <link rel="icon" type="image/svg+xml" href="/assets/primetask-logo.svg">
+
+<style id="ptw-hide-withdrawal-disclaimer">
+#withdrawalEligibilityNotice {
+  display: none !important;
+}
+</style>
+\n
+<style id="ptw-smaller-mobile-cards">
+/* Compact card sizing without changing layout or functionality */
+@media (max-width: 760px) {
+  .main {
+    padding: 12px 10px 20px !important;
+  }
+
+  .card {
+    padding: 11px 12px !important;
+    border-radius: 13px !important;
+  }
+
+  .stats,
+  .dashboard-lower-grid,
+  .quick-links,
+  .services-grid {
+    gap: 8px !important;
+  }
+
+  .welcome {
+    min-height: 0 !important;
+    padding: 16px !important;
+    border-radius: 15px !important;
+  }
+
+  .wallet-pocket {
+    min-height: 0 !important;
+    padding: 14px !important;
+  }
+
+  .wallet-pocket .pocket-value,
+  .stat-value {
+    font-size: clamp(19px, 5vw, 25px) !important;
+    line-height: 1.2 !important;
+  }
+
+  .wallet-pocket h2,
+  .card h2,
+  .card h3 {
+    margin-bottom: 6px !important;
+    line-height: 1.25 !important;
+  }
+
+  .wallet-action-card {
+    min-height: 78px !important;
+    padding: 11px !important;
+  }
+
+  .card p,
+  .pocket-note {
+    margin-top: 5px !important;
+    margin-bottom: 4px !important;
+    line-height: 1.4 !important;
+  }
+
+  .quick-links a,
+  .quick-links button {
+    min-height: 58px !important;
+    padding: 9px !important;
+  }
+}
+
+@media (max-width: 380px) {
+  .main {
+    padding: 10px 8px 16px !important;
+  }
+
+  .card {
+    padding: 9px 10px !important;
+  }
+
+  .stats,
+  .dashboard-lower-grid,
+  .quick-links,
+  .services-grid {
+    gap: 7px !important;
+  }
+
+  .wallet-action-card {
+    min-height: 70px !important;
+    padding: 9px !important;
+  }
+
+  .wallet-pocket .pocket-value,
+  .stat-value {
+    font-size: 19px !important;
+  }
+}
+</style>
+
 </head>
 <body>
 <div class="wallet-layout">
