@@ -6,6 +6,7 @@ const cloudinary = require("cloudinary").v2;
 const path = require("node:path");
 const requireAuth = require("../middleware/requireAuth");
 const NotesTask = require("../models/NotesTask");
+const jobArchiveService = require("../services/jobArchiveService");
 
 const router = express.Router();
 
@@ -289,6 +290,10 @@ router.patch("/:id/publish", async (req, res) => {
       });
     }
 
+    const archiveFields = jobArchiveService.archiveFields({
+      publishedAt: new Date(),
+      durationMinutes: jobArchiveService.durationFor({ service: "note-taking", category: draft.category, config: await jobArchiveService.getConfig() })
+    });
     const task = await NotesTask.findOneAndUpdate(
       {
         _id: draft._id,
@@ -299,7 +304,8 @@ router.patch("/:id/publish", async (req, res) => {
         $set: {
           status: "available",
           rewardCents: rewardForDuration(draft.durationMinutes),
-          publishedAt: new Date()
+          publishedAt: new Date(),
+          ...archiveFields
         }
       },
       {

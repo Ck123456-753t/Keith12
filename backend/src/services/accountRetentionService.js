@@ -21,6 +21,16 @@ const { createAccountNotification } = require("./notificationService");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const BATCH_SIZE = 100;
+const RETENTION_EMAIL_RETRY_DELAYS_MS = [5 * 60 * 1000, 15 * 60 * 1000, 30 * 60 * 1000, 60 * 60 * 1000];
+const EMAIL_LOCK_TIMEOUT_MS = 15 * 60 * 1000;
+
+function retentionEmailRetryDelay(attempt) {
+  return RETENTION_EMAIL_RETRY_DELAYS_MS[Math.min(Math.max(Number(attempt || 1) - 1, 0), RETENTION_EMAIL_RETRY_DELAYS_MS.length - 1)];
+}
+
+function logStructured(logger, level, event, fields) {
+  if (typeof logger?.[level] === "function") logger[level](JSON.stringify({ event, ...fields }));
+}
 
 function createAccountRetentionService(deps = {}) {
   const models = {
@@ -100,28 +110,71 @@ function createAccountRetentionService(deps = {}) {
     const attemptsPath = `retention.${path}Attempts`;
     const statusPath = `retention.${path}Status`;
     const claimedPath = `retention.${path}ClaimedAt`;
+    const lastAttemptPath = `retention.${path}LastAttemptAt`;
+    const nextRetryPath = `retention.${path}NextRetryAt`;
+    const resendMessageIdPath = `retention.${path}ResendMessageId`;
+    const retryablePath = `retention.${path}Retryable`;
+    const reviewRequiredPath = `retention.${path}ReviewRequiredAt`;
+    const currentStatus = user.retention?.[`${path}Status`] || "pending";
+    const currentRetryable = user.retention?.[`${path}Retryable`] !== false;
+    const currentNextRetryAt = user.retention?.[`${path}NextRetryAt`];
+    const currentAttempts = Number(user.retention?.[`${path}Attempts`] || 0);
+    const staleLock = new Date(now.getTime() - EMAIL_LOCK_TIMEOUT_MS);
+
+    if (user.retention?.[`${path}DeliveredAt`]) return true;
+    if (currentNextRetryAt && new Date(currentNextRetryAt).getTime() > now.getTime() && currentStatus !== "sending") return false;
+    if (currentStatus === "failed" && !currentRetryable) return false;
+    if (!["pending", "failed", "sending"].includes(currentStatus)) return false;
+
     const lock = await models.User.updateOne(
-      { _id: user._id, "retention.eligible": { $ne: false }, [sentPath]: null, $or: [{ [claimedPath]: null }, { [claimedPath]: { $lt: new Date(now.getTime() - 15 * 60 * 1000) } }] },
-      { $set: { [statusPath]: "sending", [claimedPath]: now }, $inc: { [attemptsPath]: 1 } }
+      {
+        _id: user._id,
+        status: "active",
+        "retention.eligible": { $ne: false },
+        [sentPath]: null,
+        [statusPath]: { $in: ["pending", "failed", "sending"] },
+        $or: [
+          { [retryablePath]: { $ne: false } },
+          { [statusPath]: "pending" },
+          { [statusPath]: "sending", [claimedPath]: { $lte: staleLock } }
+        ],
+        $and: [
+          { $or: [{ [nextRetryPath]: null }, { [nextRetryPath]: { $lte: now } }, { [statusPath]: "sending" }] },
+          { $or: [{ [claimedPath]: null }, { [claimedPath]: { $lte: staleLock } }] }
+        ]
+      },
+      { $set: { [statusPath]: "sending", [claimedPath]: now, [lastAttemptPath]: now }, $inc: { [attemptsPath]: 1 } }
     );
     if (lock.modifiedCount !== 1) return false;
+
+    const attempt = currentAttempts + 1;
+    logStructured(logger, "info", "retention_email_retry_attempt", { accountId: String(user._id), notificationType: kind, attempt, previousStatus: currentStatus });
     try {
-      await deliver({ kind, user, deletionDate: user.retention?.scheduledDeletionAt || new Date(user.createdAt.getTime() + 45 * DAY_MS) });
+      const result = await deliver({ kind, user, deletionDate: user.retention?.scheduledDeletionAt || new Date(user.createdAt.getTime() + 45 * DAY_MS) });
+      if (!(result === true || result?.accepted === true)) {
+        const error = new Error("Retention email provider did not confirm acceptance.");
+        error.retryable = true;
+        throw error;
+      }
       await models.User.updateOne(
-        { _id: user._id, [sentPath]: null, [claimedPath]: now },
-        { $set: { [sentPath]: now, [statusPath]: "sent", [`retention.${path}LastError`]: "" } }
+        { _id: user._id, [sentPath]: null, [statusPath]: "sending", [claimedPath]: now },
+        { $set: { [sentPath]: now, [statusPath]: "sent", [claimedPath]: null, [nextRetryPath]: null, [retryablePath]: true, [reviewRequiredPath]: null, [`retention.${path}LastError`]: "", [resendMessageIdPath]: result?.messageId || null } }
       );
+      logStructured(logger, "info", "retention_email_delivered", { accountId: String(user._id), notificationType: kind, attempt, resendMessageId: result?.messageId || null });
       return true;
     } catch (error) {
+      const retryable = error?.retryable !== false;
+      const configurationMissing = Boolean(error?.configuration || error?.code === "RETENTION_EMAIL_CONFIGURATION_MISSING");
+      const nextRetryAt = new Date(now.getTime() + retentionEmailRetryDelay(attempt));
       try {
         await models.User.updateOne(
-          { _id: user._id, [sentPath]: null, [claimedPath]: now },
-          { $set: { [statusPath]: "failed", [`retention.${path}LastError`]: String(error.message || error).slice(0, 500) } }
+          { _id: user._id, [sentPath]: null, [statusPath]: "sending", [claimedPath]: now },
+          { $set: { [statusPath]: configurationMissing ? "pending" : "failed", [claimedPath]: null, [lastAttemptPath]: now, [nextRetryPath]: nextRetryAt, [retryablePath]: retryable, [reviewRequiredPath]: retryable ? null : now, [`retention.${path}LastError`]: String(error.message || error).slice(0, 500) } }
         );
       } catch (persistenceError) {
         logger.error("Account retention email status update failed:", String(user._id), kind, persistenceError.message);
       }
-      logger.error("Account retention email delivery failed:", String(user._id), kind, error.message);
+      logStructured(logger, retryable ? "warn" : "error", retryable ? "retention_email_retry_scheduled" : "retention_email_review_required", { accountId: String(user._id), notificationType: kind, attempt, retryable, configurationMissing, nextRetryAt: nextRetryAt.toISOString(), reason: String(error.message || error).slice(0, 500) });
       return false;
     }
   }
@@ -224,14 +277,16 @@ function createAccountRetentionService(deps = {}) {
       await models.User.updateOne({ _id: user._id, "retention.scheduledDeletionAt": null }, { $set: { "retention.scheduledDeletionAt": new Date(user.createdAt.getTime() + 45 * DAY_MS) } });
       user.retention = { ...(user.retention || {}), scheduledDeletionAt: new Date(user.createdAt.getTime() + 45 * DAY_MS) };
     }
-    if (age >= 20 * DAY_MS && (!user.retention?.warningDeliveredAt || !user.retention?.warningNotificationDeliveredAt)) {
+    let warningReady = Boolean(user.retention?.warningDeliveredAt && user.retention?.warningNotificationDeliveredAt);
+    if (age >= 20 * DAY_MS && !warningReady) {
       if (await hasActiveMembership(user._id, now)) {
         await cancelForMembership(user, now);
         return "cancelled";
       }
-      await sendMilestone(user, "warning", now);
+      warningReady = await sendMilestone(user, "warning", now);
     }
     if (age < 45 * DAY_MS) return "available";
+    if (!warningReady) return "email_pending";
     if (user.retention?.eligible === false) return "cancelled";
     if (await hasActiveMembership(user._id, now)) {
       await cancelForMembership(user, now);
@@ -252,7 +307,7 @@ function createAccountRetentionService(deps = {}) {
     if (await hasUnresolvedObligations(user._id)) return "protected";
     const anonymizedEmail = `deleted-${user._id}@account.invalid`;
     const changed = await models.User.updateOne(
-      { _id: user._id, status: "active", "retention.eligible": { $ne: false }, "retention.finalDeliveredAt": { $ne: null }, "retention.finalNotificationDeliveredAt": { $ne: null }, createdAt: { $lte: new Date(now.getTime() - 45 * DAY_MS) } },
+      { _id: user._id, status: "active", "retention.eligible": { $ne: false }, "retention.warningDeliveredAt": { $ne: null }, "retention.warningNotificationDeliveredAt": { $ne: null }, "retention.finalDeliveredAt": { $ne: null }, "retention.finalNotificationDeliveredAt": { $ne: null }, createdAt: { $lte: new Date(now.getTime() - 45 * DAY_MS) } },
       { $set: {
       status: "inactive", email: anonymizedEmail, username: `deleted_${String(user._id).slice(-20)}`,
         firstName: "Deleted", lastName: "Account", phone: "",
@@ -287,4 +342,9 @@ function createAccountRetentionService(deps = {}) {
   return { processRetention, processAccount, hasActiveMembership, hasUnresolvedObligations };
 }
 
-module.exports = { createAccountRetentionService, DAY_MS };
+module.exports = {
+  createAccountRetentionService,
+  DAY_MS,
+  RETENTION_EMAIL_RETRY_DELAYS_MS,
+  retentionEmailRetryDelay
+};

@@ -145,6 +145,11 @@ const userSchema = new mongoose.Schema(
       warningDeliveredAt: { type: Date, default: null },
       warningAttempts: { type: Number, default: 0, min: 0 },
       warningClaimedAt: { type: Date, default: null },
+      warningLastAttemptAt: { type: Date, default: null },
+      warningNextRetryAt: { type: Date, default: null, index: true },
+      warningResendMessageId: { type: String, default: null, maxlength: 255 },
+      warningRetryable: { type: Boolean, default: true },
+      warningReviewRequiredAt: { type: Date, default: null },
       warningLastError: { type: String, default: "", maxlength: 500 },
       warningNotificationStatus: { type: String, enum: ["pending", "sending", "sent", "failed", "cancelled"], default: "pending" },
       warningNotificationDeliveredAt: { type: Date, default: null },
@@ -155,6 +160,11 @@ const userSchema = new mongoose.Schema(
       finalDeliveredAt: { type: Date, default: null },
       finalAttempts: { type: Number, default: 0, min: 0 },
       finalClaimedAt: { type: Date, default: null },
+      finalLastAttemptAt: { type: Date, default: null },
+      finalNextRetryAt: { type: Date, default: null, index: true },
+      finalResendMessageId: { type: String, default: null, maxlength: 255 },
+      finalRetryable: { type: Boolean, default: true },
+      finalReviewRequiredAt: { type: Date, default: null },
       finalLastError: { type: String, default: "", maxlength: 500 },
       finalNotificationStatus: { type: String, enum: ["pending", "sending", "sent", "failed", "cancelled"], default: "pending" },
       finalNotificationDeliveredAt: { type: Date, default: null },
@@ -174,6 +184,17 @@ const userSchema = new mongoose.Schema(
     versionKey: false
   }
 );
+
+userSchema.index({
+  status: 1,
+  "retention.warningStatus": 1,
+  "retention.warningNextRetryAt": 1
+});
+userSchema.index({
+  status: 1,
+  "retention.finalStatus": 1,
+  "retention.finalNextRetryAt": 1
+});
 
 
 module.exports = mongoose.model("User", userSchema);

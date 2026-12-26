@@ -155,7 +155,8 @@ router.get("/jobs", async (req, res, next) => {
   try {
     const page = Math.max(1, Math.min(10000, Number.parseInt(req.query.page, 10) || 1));
     const limit = Math.max(1, Math.min(50, Number.parseInt(req.query.limit, 10) || 20));
-    const filter = { status: "published", applicationClosesAt: { $gt: new Date() } };
+    const now = new Date();
+    const filter = { status: "published", applicationClosesAt: { $gt: now }, archiveStatus: { $ne: "archived" }, $or: [{ archiveAt: null }, { archiveAt: { $exists: false } }, { archiveAt: { $gt: now } }] };
     for (const key of ["discipline", "subject", "academicLevel"]) {
       if (typeof req.query[key] === "string" && req.query[key].trim()) filter[key] = req.query[key].trim().slice(0, 100);
     }
@@ -171,7 +172,8 @@ router.get("/jobs", async (req, res, next) => {
 router.get("/jobs/:id", async (req, res, next) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid job ID." });
   try {
-    const job = await AcademicJob.findOne({ _id: req.params.id, status: "published", applicationClosesAt: { $gt: new Date() } }).lean();
+    const now = new Date();
+    const job = await AcademicJob.findOne({ _id: req.params.id, status: "published", applicationClosesAt: { $gt: now }, archiveStatus: { $ne: "archived" }, $or: [{ archiveAt: null }, { archiveAt: { $exists: false } }, { archiveAt: { $gt: now } }] }).lean();
     if (!job) return res.status(404).json({ success: false, message: "Open job not found." });
     const [applicants, wallet] = await Promise.all([
       AcademicApplication.countDocuments({ jobId: job._id }),
@@ -198,7 +200,8 @@ router.post("/applications", async (req, res, next) => {
   let application;
   try {
     await session.withTransaction(async () => {
-      const job = await AcademicJob.findOne({ _id: body.jobId, status: "published", applicationClosesAt: { $gt: new Date() } }).session(session);
+      const now = new Date();
+      const job = await AcademicJob.findOne({ _id: body.jobId, status: "published", applicationClosesAt: { $gt: now }, archiveStatus: { $ne: "archived" }, $or: [{ archiveAt: null }, { archiveAt: { $exists: false } }, { archiveAt: { $gt: now } }] }).session(session);
       if (!job) { const e = new Error("JOB_CLOSED"); throw e; }
       if (body.proposedPriceCents < job.budgetMinCents || body.proposedPriceCents > job.budgetMaxCents) { const e = new Error("PRICE_OUT_OF_RANGE"); throw e; }
       const already = await AcademicApplication.exists({ jobId: job._id, userId: req.user._id }).session(session);

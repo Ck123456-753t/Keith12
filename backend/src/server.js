@@ -59,6 +59,10 @@ const {
   startAccountRetentionWorker,
   stopAccountRetentionWorker
 } = require("./services/accountRetentionWorker");
+const {
+  startJobArchiveWorker,
+  stopJobArchiveWorker
+} = require("./services/jobArchiveWorker");
 const { backfillInAppNotificationSubscriptions } = require("./services/inAppNotificationSubscriptionService");
 const depositDiagnosticsRoutes = require("./routes/depositDiagnostics");
 const darajaCallbackRoutes = require("./routes/darajaCallbacks");
@@ -105,6 +109,7 @@ const adminTestimonialsRoutes = require("./routes/adminTestimonials");
 const adminSecurityRoutes = require("./routes/adminSecurity");
 const adminApiRequestsRoutes = require("./routes/adminApiRequests");
 const adminBulkEmailRoutes = require("./routes/adminBulkEmail");
+const { validateEmailDeliveryConfiguration } = require("./services/emailDeliveryService");
 const apiRequestMonitor = require("./middleware/apiRequestMonitor");
 
 const app = express();
@@ -119,6 +124,15 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
 if (!process.env.MONGODB_URI) {
   console.error("Startup blocked: MONGODB_URI is not configured.");
   process.exit(1);
+}
+
+if (process.env.NODE_ENV === "production") {
+  try {
+    validateEmailDeliveryConfiguration({ requirePublicSiteUrl: true });
+  } catch (error) {
+    console.error(`Startup blocked: ${error.message}`);
+    process.exit(1);
+  }
 }
 
 app.set("trust proxy", 1);
@@ -360,6 +374,7 @@ async function startServer() {
 
     startPushOutboxWorker();
     startAccountRetentionWorker();
+    startJobArchiveWorker();
     startDepositRecoveryWorker();
     startTranscriptionMinuteRecoveryWorker();
     startMembershipRecoveryWorker();
@@ -404,6 +419,7 @@ async function shutdown(signal) {
     await stopTranscriptionJobRotationWorker();
     stopPushOutboxWorker();
     stopAccountRetentionWorker();
+    await stopJobArchiveWorker();
     stopDepositRecoveryWorker();
     stopTranscriptionMinuteRecoveryWorker();
     stopMembershipRecoveryWorker();

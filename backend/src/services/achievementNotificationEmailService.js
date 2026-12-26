@@ -1,6 +1,6 @@
 "use strict";
 
-const RESEND_API_URL = "https://api.resend.com/emails";
+const { sendEmail: deliverEmail } = require("./emailDeliveryService");
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -24,38 +24,7 @@ async function sendEmail({ email, subject, text, html }) {
   if (!email) {
     throw new Error("Notification recipient email is missing.");
   }
-
-  const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM;
-
-  if (!apiKey || !from) {
-    throw new Error("RESEND_API_KEY or EMAIL_FROM is not configured.");
-  }
-
-  const response = await fetch(RESEND_API_URL, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      from,
-      to: [email],
-      subject,
-      text,
-      html
-    }),
-    signal: AbortSignal.timeout(15000)
-  });
-
-  if (!response.ok) {
-    const details = await response.text().catch(() => "");
-    throw new Error(
-      `Resend email failed (${response.status}): ${details.slice(0, 500)}`
-    );
-  }
-
-  return response.json();
+  return deliverEmail({ to: email, subject, text, html });
 }
 
 async function sendCommissionEmail({

@@ -294,6 +294,8 @@ router.get("/jobs", async (req, res) => {
     const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
     const filter = {
       status: "open",
+      archiveStatus: { $ne: "archived" },
+      archiveAt: { $not: { $lte: new Date() } },
       $and: [{ $or: [
         { publishAt: null },
         { publishAt: { $exists: false } },
@@ -352,7 +354,11 @@ router.get("/jobs/:id", async (req, res) => {
       !isAdmin &&
       (
         (job.status !== "open" && !isAssigned) ||
-        (job.status === "open" && job.publishAt && job.publishAt > new Date())
+        (job.status === "open" && (
+          (job.publishAt && job.publishAt > new Date()) ||
+          job.archiveStatus === "archived" ||
+          (job.archiveAt && job.archiveAt <= new Date())
+        ))
       )
     ) {
       return res.status(404).json({ success: false, message: "Job not found." });
@@ -395,11 +401,15 @@ router.post("/jobs/:id/claim", requireServiceAccess("transcription"), async (req
         _id: req.params.id,
         status: "open",
         assignedUserId: null,
-        $or: [
-          { publishAt: null },
-          { publishAt: { $exists: false } },
-          { publishAt: { $lte: claimedAt } }
-        ]
+        archiveStatus: { $ne: "archived" },
+        $and: [
+          { $or: [{ archiveAt: null }, { archiveAt: { $exists: false } }, { archiveAt: { $gt: claimedAt } }] },
+          { $or: [
+            { publishAt: null },
+            { publishAt: { $exists: false } },
+            { publishAt: { $lte: claimedAt } }
+          ] }
+        ],
       }).session(session);
 
       if (!eligibleJob) {
@@ -453,10 +463,10 @@ router.post("/jobs/:id/claim", requireServiceAccess("transcription"), async (req
           _id: req.params.id,
           status: "open",
           assignedUserId: null,
-          $or: [
-            { publishAt: null },
-            { publishAt: { $exists: false } },
-            { publishAt: { $lte: claimedAt } }
+          archiveStatus: { $ne: "archived" },
+          $and: [
+            { $or: [{ archiveAt: null }, { archiveAt: { $exists: false } }, { archiveAt: { $gt: claimedAt } }] },
+            { $or: [{ publishAt: null }, { publishAt: { $exists: false } }, { publishAt: { $lte: claimedAt } }] }
           ]
         },
         {

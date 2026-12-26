@@ -152,7 +152,7 @@ router.get("/jobs", async (req, res) => {
     await releaseExpiredAssignments();
 
     const [jobs, bidWallet] = await Promise.all([
-      DataEntryOrder.find({ status: "published" })
+      DataEntryOrder.find({ status: "published", archiveStatus: { $ne: "archived" }, $or: [{ archiveAt: null }, { archiveAt: { $exists: false } }, { archiveAt: { $gt: new Date() } }] })
         .select(
           "_id title description category instructions rewardCents requiredBids timeLimitMinutes acceptedFileFormats publishedAt createdAt"
         )
@@ -204,7 +204,9 @@ router.post("/jobs/:id/claim", async (req, res) => {
     await session.withTransaction(async () => {
       const job = await DataEntryOrder.findOne({
         _id: req.params.id,
-        status: "published"
+        status: "published",
+        archiveStatus: { $ne: "archived" },
+        $or: [{ archiveAt: null }, { archiveAt: { $exists: false } }, { archiveAt: { $gt: new Date() } }]
       }).session(session);
 
       if (!job) {
@@ -262,7 +264,9 @@ router.post("/jobs/:id/claim", async (req, res) => {
       const updatedJob = await DataEntryOrder.findOneAndUpdate(
         {
           _id: job._id,
-          status: "published"
+          status: "published",
+          archiveStatus: { $ne: "archived" },
+          $or: [{ archiveAt: null }, { archiveAt: { $exists: false } }, { archiveAt: { $gt: now } }]
         },
         {
           $set: {

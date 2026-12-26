@@ -25,7 +25,13 @@ const schema = new mongoose.Schema({
   instructions: { type: String, default: "", trim: true, maxlength: 5000 },
   status: { type: String, enum: ["draft", "published", "paused", "closed", "archived"], default: "draft", index: true },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, immutable: true },
-  publishedAt: { type: Date, default: null }
+  publishedAt: { type: Date, default: null },
+  archiveStatus: { type: String, enum: ["active", "archived"], default: "active", index: true },
+  archiveAt: { type: Date, default: null, index: true },
+  archiveDurationMinutes: { type: Number, default: null, min: 1, max: 525600, validate: v => v == null || Number.isSafeInteger(v) },
+  archivedAt: { type: Date, default: null },
+  archiveSource: { type: String, enum: [null, "manual", "automatic"], default: null },
+  archivedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null }
 }, { timestamps: true, versionKey: false });
 
 schema.pre("validate", function validateJob() {
@@ -33,6 +39,7 @@ schema.pre("validate", function validateJob() {
   if (this.deadline <= this.applicationClosesAt) this.invalidate("deadline", "Project deadline must be after the application closing date.");
 });
 schema.index({ status: 1, applicationClosesAt: 1, createdAt: -1 });
+schema.index({ archiveStatus: 1, archiveAt: 1, status: 1 });
 schema.index({ discipline: 1, subject: 1, academicLevel: 1, status: 1 });
 schema.index({ title: "text", description: "text", discipline: "text", subject: "text" });
 

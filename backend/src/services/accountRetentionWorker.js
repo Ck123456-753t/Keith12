@@ -2,7 +2,7 @@
 
 const { createAccountRetentionService } = require("./accountRetentionService");
 
-const INTERVAL_MS = 60 * 60 * 1000;
+const INTERVAL_MS = 60 * 1000;
 function createAccountRetentionWorker(options = {}) {
   const service = options.service || createAccountRetentionService(options);
   const logger = options.logger || console;
@@ -14,7 +14,7 @@ function createAccountRetentionWorker(options = {}) {
     running = true;
     try {
       const result = await service.processRetention(now || new Date());
-      logger.info("Account retention check completed:", JSON.stringify(result));
+      logger.info(JSON.stringify({ event: "account_retention_check_completed", ...result }));
       return result;
     } catch (error) {
       logger.error("Account retention worker failed:", error.message);
@@ -26,7 +26,7 @@ function createAccountRetentionWorker(options = {}) {
 
   function startAccountRetentionWorker() {
     if (timer) return;
-    logger.info("Account retention worker started (UTC timestamps; hourly persistent-state scan).");
+    logger.info(JSON.stringify({ event: "account_retention_worker_started", scanIntervalMs: INTERVAL_MS, retryIntervals: [300000, 900000, 1800000, 3600000] }));
     void processAccountRetention();
     timer = setInterval(() => void processAccountRetention(), INTERVAL_MS);
     timer.unref?.();

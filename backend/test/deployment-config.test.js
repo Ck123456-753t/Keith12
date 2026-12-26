@@ -134,6 +134,24 @@ test("backend refuses to start without required production secrets", () => {
   assert.match(source, /length < 32/);
 });
 
+test("backend enforces transactional email configuration in production", () => {
+  const source = fs.readFileSync(
+    path.join(root, "backend/src/server.js"),
+    "utf8"
+  );
+  const deliveryService = fs.readFileSync(
+    path.join(root, "backend/src/services/emailDeliveryService.js"),
+    "utf8"
+  );
+
+  assert.match(source, /NODE_ENV === "production"/);
+  assert.match(source, /validateEmailDeliveryConfiguration\(\{ requirePublicSiteUrl: true \}\)/);
+  assert.match(source, /Startup blocked:/);
+  assert.match(deliveryService, /RESEND_API_KEY/);
+  assert.match(deliveryService, /EMAIL_FROM/);
+  assert.match(deliveryService, /PUBLIC_SITE_URL must be a valid HTTPS URL in production/);
+});
+
 test("Daraja callbacks do not directly trust callback data for wallet credit", () => {
   const source = fs.readFileSync(
     path.join(root, "backend/src/routes/darajaCallbacks.js"),

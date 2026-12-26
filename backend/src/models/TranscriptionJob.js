@@ -42,11 +42,18 @@ const transcriptionJobSchema = new mongoose.Schema({
   },
   publishAt: { type: Date, default: null, index: true },
   dueAt: { type: Date, default: null },
-  completedAt: { type: Date, default: null }
+  completedAt: { type: Date, default: null },
+  archiveStatus: { type: String, enum: ["active", "archived"], default: "active", index: true },
+  archiveAt: { type: Date, default: null, index: true },
+  archiveDurationMinutes: { type: Number, default: null, min: 1, max: 525600, validate: v => v == null || Number.isSafeInteger(v) },
+  founderArchivedAt: { type: Date, default: null },
+  archiveSource: { type: String, enum: [null, "manual", "automatic"], default: null },
+  archivedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null }
 }, { timestamps: true, versionKey: false });
 
 transcriptionJobSchema.index({ status: 1, createdAt: -1 });
 transcriptionJobSchema.index({ assignedUserId: 1, status: 1, updatedAt: -1 });
+transcriptionJobSchema.index({ archiveStatus: 1, archiveAt: 1, status: 1 });
 
 module.exports = mongoose.models.TranscriptionJob ||
   mongoose.model("TranscriptionJob", transcriptionJobSchema);

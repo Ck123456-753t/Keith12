@@ -19,6 +19,7 @@ const { sendTranscriptionApprovalEmail } = require("../services/achievementNotif
 const { publishTemplate } = require("../services/notificationService");
 const Withdrawal = require("../models/TranscriptionWithdrawal");
 const MinutePurchase = require("../models/TranscriptionMinutePurchase");
+const jobArchiveService = require("../services/jobArchiveService");
 
 const router = express.Router();
 
@@ -405,6 +406,11 @@ router.post("/jobs", async (req, res) => {
       });
     }
 
+    const publishedAt = publicationDate && publicationDate > new Date() ? publicationDate : new Date();
+    const archiveFields = jobArchiveService.archiveFields({
+      publishedAt,
+      durationMinutes: jobArchiveService.durationFor({ service: "transcription", category: "transcription", config: await jobArchiveService.getConfig() })
+    });
     const job = await Job.create({
       title: finalTitle,
       description: "",
@@ -416,6 +422,7 @@ router.post("/jobs", async (req, res) => {
       instructions: "",
       status: "open",
       assignedUserId: null,
+      ...archiveFields,
       rotationAvailableAt:
         publicationDate && publicationDate > new Date()
           ? publicationDate

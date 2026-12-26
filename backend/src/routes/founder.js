@@ -37,6 +37,8 @@ const DeviceTransferRequest = require("../models/DeviceTransferRequest");
 const SecurityEvent = require("../models/SecurityEvent");
 const FounderAuditLog = require("../models/FounderAuditLog");
 const FounderSession = require("../models/FounderSession");
+const JobArchiveConfig = require("../models/JobArchiveConfig");
+const JobArchiveEvent = require("../models/JobArchiveEvent");
 const UserSession = require("../models/UserSession");
 const FounderReferralHistory = require("../models/FounderReferralHistory");
 const PlatformAnnouncement = require("../models/PlatformAnnouncement");
@@ -47,6 +49,7 @@ const deviceAccessService = require("../services/deviceAccessService");
 const { PERSISTENT_SESSION_COOKIE_MAX_AGE } = require("../services/authCookiePolicy");
 const pushOutboxWorker = require("../services/pushOutboxWorker");
 const transcriptionRotationWorker = require("../services/transcriptionJobRotationWorker");
+const jobArchiveService = require("../services/jobArchiveService");
 
 const router = express.Router();
 const requireFounderAuth = createRequireFounderAuth();
@@ -260,6 +263,139 @@ router.post("/auth/login", loginLimiter, async (req, res) => {
 });
 
 router.use(requireFounderAuth);
+
+router.get("/job-availability/stats", async (_req, res) => {
+  try {
+    return res.json({ success: true, stats: await jobArchiveService.dashboardStats() });
+  } catch (error) {
+    console.error("Founder job availability stats failed:", error.message);
+    return res.status(503).json({ success: false, message: "Job availability statistics are temporarily unavailable." });
+  }
+});
+
+router.get("/job-availability/config", async (_req, res) => {
+  try {
+    const config = await jobArchiveService.getConfig();
+    return res.json({
+      success: true,
+      config,
+      presets: [15, 30, 45, 60, 120, 360, 720, 1440, 2880, 10080]
+    });
+  } catch (error) {
+    console.error("Founder job archive config lookup failed:", error.message);
+    return res.status(503).json({ success: false, message: "Job archive configuration is temporarily unavailable." });
+  }
+});
+
+router.put("/job-availability/config", csrfProtection, async (req, res) => {
+  const globalDefaultDurationMinutes = Number(req.body?.globalDefaultDurationMinutes);
+  const categoryDurations = Array.isArray(req.body?.categoryDurations) ? req.body.categoryDurations : [];
+  if (!Number.isSafeInteger(globalDefaultDurationMinutes) || globalDefaultDurationMinutes < 1 || globalDefaultDurationMinutes > jobArchiveService.MAX_DURATION_MINUTES || categoryDurations.length > 200) {
+    return res.status(400).json({ success: false, message: "Provide a valid global duration and no more than 200 category rules." });
+  }
+  const normalizedRules = [];
+  for (const rule of categoryDurations) {
+    const service = String(rule?.service || "").trim();
+    const category = String(rule?.category || "").trim();
+    const durationMinutes = Number(rule?.durationMinutes);
+    if (!category || !Number.isSafeInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > jobArchiveService.MAX_DURATION_MINUTES) {
+      return res.status(400).json({ success: false, message: "Each category rule needs a category and a valid whole-minute duration." });
+    }
+    try { jobArchiveService.normalizeService(service); } catch { return res.status(400).json({ success: false, message: "Each category rule needs a supported service." }); }
+    normalizedRules.push({ service: jobArchiveService.normalizeService(service), category: category.slice(0, 120), durationMinutes });
+  }
+  try {
+    const config = await JobArchiveConfig.findOneAndUpdate(
+      { key: "job-availability" },
+      { $set: { globalDefaultDurationMinutes, categoryDurations: normalizedRules, updatedBy: req.user._id, updatedAt: new Date() } },
+      { returnDocument: "after", upsert: true, setDefaultsOnInsert: true, runValidators: true }
+    );
+    await audit(req, { action: "job_archive.config_updated", reason: "Updated job availability archive durations.", before: null, after: { globalDefaultDurationMinutes, categoryDurations: normalizedRules } });
+    return res.json({ success: true, config });
+  } catch (error) {
+    console.error("Founder job archive config update failed:", error.message);
+    return res.status(400).json({ success: false, message: "Job archive configuration could not be saved." });
+  }
+});
+
+router.get("/job-availability/jobs", async (req, res) => {
+  try {
+    const result = await jobArchiveService.listJobs({
+      service: clean(req.query.service, 40) || undefined,
+      archiveStatus: ["active", "archived"].includes(req.query.archiveStatus) ? req.query.archiveStatus : undefined,
+      category: clean(req.query.category, 120) || undefined,
+      source: ["manual", "automatic"].includes(req.query.source) ? req.query.source : undefined,
+      search: clean(req.query.search, 100) || undefined,
+      publishedFrom: req.query.publishedFrom,
+      publishedTo: req.query.publishedTo,
+      archivedFrom: req.query.archivedFrom,
+      archivedTo: req.query.archivedTo,
+      page: pageParams(req.query).page,
+      limit: pageParams(req.query).limit
+    });
+    return res.json({ success: true, ...result });
+  } catch (error) {
+    console.error("Founder job availability listing failed:", error.message);
+    return res.status(400).json({ success: false, message: "Job availability records could not be loaded." });
+  }
+});
+
+router.get("/job-availability/history", async (req, res) => {
+  try {
+    const filter = {};
+    if (req.query.service) filter.jobType = jobArchiveService.normalizeService(req.query.service);
+    if (safeId(req.query.jobId)) filter.jobId = req.query.jobId;
+    if (["published", "archived", "unarchived", "deadline_updated"].includes(req.query.eventType)) filter.eventType = req.query.eventType;
+    const { page, limit, skip } = pageParams(req.query);
+    const [events, total] = await Promise.all([
+      JobArchiveEvent.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).populate("actorUserId", "firstName lastName username").lean(),
+      JobArchiveEvent.countDocuments(filter)
+    ]);
+    return res.json({ success: true, events, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
+  } catch (error) {
+    console.error("Founder archive history lookup failed:", error.message);
+    return res.status(400).json({ success: false, message: "Archive history could not be loaded." });
+  }
+});
+
+router.post("/job-availability/:service/:id/archive", csrfProtection, async (req, res) => {
+  if (!safeId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid job ID." });
+  const reason = clean(req.body?.reason, 500) || "Archived by Founder.";
+  try {
+    const job = await jobArchiveService.archiveJob({ service: req.params.service, jobId: req.params.id, source: "manual", actorUserId: req.user._id, reason });
+    if (!job) return res.status(409).json({ success: false, message: "Only an unassigned public job can be archived." });
+    await audit(req, { action: "job_archive.manual", reason, metadata: { service: req.params.service, jobId: req.params.id } });
+    return res.json({ success: true, job: jobArchiveService.serializeJob(req.params.service, job) });
+  } catch (error) {
+    return res.status(400).json({ success: false, message: error.message || "Job could not be archived." });
+  }
+});
+
+router.post("/job-availability/:service/:id/unarchive", csrfProtection, async (req, res) => {
+  if (!safeId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid job ID." });
+  const durationMinutes = req.body?.durationMinutes === undefined ? undefined : Number(req.body.durationMinutes);
+  const reason = clean(req.body?.reason, 500) || "Restored by Founder.";
+  try {
+    const job = await jobArchiveService.unarchiveJob({ service: req.params.service, jobId: req.params.id, durationMinutes, actorUserId: req.user._id, reason });
+    if (!job) return res.status(404).json({ success: false, message: "Archived job not found." });
+    await audit(req, { action: "job_archive.manual_restore", reason, metadata: { service: req.params.service, jobId: req.params.id, durationMinutes: job.archiveDurationMinutes } });
+    return res.json({ success: true, job: jobArchiveService.serializeJob(req.params.service, job) });
+  } catch (error) {
+    return res.status(400).json({ success: false, message: error.message || "Job could not be restored." });
+  }
+});
+
+router.patch("/job-availability/:service/:id/deadline", csrfProtection, async (req, res) => {
+  if (!safeId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid job ID." });
+  try {
+    const job = await jobArchiveService.updateDeadline({ service: req.params.service, jobId: req.params.id, durationMinutes: req.body?.durationMinutes === undefined ? undefined : Number(req.body.durationMinutes), archiveAt: req.body?.archiveAt, actorUserId: req.user._id, reason: clean(req.body?.reason, 500) || "Archive deadline updated by Founder." });
+    if (!job) return res.status(404).json({ success: false, message: "Job not found." });
+    await audit(req, { action: "job_archive.deadline_updated", reason: clean(req.body?.reason, 500) || "Archive deadline updated by Founder.", metadata: { service: req.params.service, jobId: req.params.id } });
+    return res.json({ success: true, job: jobArchiveService.serializeJob(req.params.service, job) });
+  } catch (error) {
+    return res.status(400).json({ success: false, message: error.message || "Archive deadline could not be updated." });
+  }
+});
 
 router.get("/auth/session", (req, res) => res.json({
   success: true,

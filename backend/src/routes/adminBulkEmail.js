@@ -10,6 +10,10 @@ const AdminAuditLog = require("../models/AdminAuditLog");
 const BulkEmailPreview = require("../models/BulkEmailPreview");
 const BulkEmailCampaign = require("../models/BulkEmailCampaign");
 const BulkEmailBatch = require("../models/BulkEmailBatch");
+const {
+  sendBatchEmails,
+  validateEmailDeliveryConfiguration
+} = require("../services/emailDeliveryService");
 
 const router = express.Router();
 const unsubscribeRouter = express.Router();
@@ -139,11 +143,9 @@ function checkDeliveryConfiguration() {
   if (process.env.BULK_EMAIL_ENABLED !== "true") {
     throw new Error("Bulk email delivery is disabled. Set BULK_EMAIL_ENABLED=true only after verifying sender and compliance settings.");
   }
-  if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
-    throw new Error("RESEND_API_KEY and EMAIL_FROM must be configured on the backend.");
-  }
-  if (!/^[^<>]+<[^<>\s]+@[^<>\s]+>$/.test(process.env.EMAIL_FROM.trim())) {
-    throw new Error("EMAIL_FROM must use the format PrimeTask <updates@example.com>.");
+  validateEmailDeliveryConfiguration();
+  if (!/^[^<>]+<[^<>\s]+@[^<>\s]+>$/.test(String(process.env.EMAIL_FROM || "").trim())) {
+    throw new Error("EMAIL_FROM must use the format PrimeTask <updates@example.com> for bulk delivery.");
   }
   requiredPostalAddress();
   apiPublicBase();
@@ -151,23 +153,10 @@ function checkDeliveryConfiguration() {
 }
 
 async function resendRequest(url, body, idempotencyKey, method = "POST") {
-  const response = await fetch(url, {
-    method,
-    headers: {
-      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-      "Content-Type": "application/json",
-      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {})
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(15000)
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const error = new Error(payload.message || payload.error?.message || `Resend returned ${response.status}.`);
-    error.status = response.status;
-    throw error;
+  if (method !== "POST" || url !== RESEND_EMAIL_BATCH_URL) {
+    throw new Error("Unsupported email delivery request.");
   }
-  return payload;
+  return sendBatchEmails({ emails: body }, idempotencyKey);
 }
 
 function oneClickUnsubscribeUrl(userId) {

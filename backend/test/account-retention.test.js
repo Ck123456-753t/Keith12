@@ -44,7 +44,11 @@ function fixture({ ageDays = 19, active = false, obligations = false, failEmail 
     DataEntryWithdrawal: { exists: async () => obligations },
     Deposit: { exists: async () => obligations },
     Commission: { exists: async () => obligations },
-    sendEmail: async payload => { calls.email.push(payload.kind); if (failEmail) throw new Error("mail down"); },
+    sendEmail: async payload => {
+      calls.email.push(payload.kind);
+      if (failEmail) throw new Error("mail down");
+      return { accepted: true, messageId: `retention-${payload.kind}` };
+    },
     createNotification: async payload => {
       calls.notifications.push(payload);
       if (failNotification) throw new Error("outbox down");
@@ -131,14 +135,14 @@ test("financial obligations protect account and preserve all financial records",
   assert.equal(calls.updates.some(call => call.update.$set?.["retention.deletionOutcome"]), false);
 });
 
-test("email delivery failure remains retryable and never deletes", async () => {
+test("email delivery failure remains retryable and blocks the final milestone", async () => {
   const { service, calls, user } = fixture({ ageDays: 45, failEmail: true });
   await service.processRetention(new Date(NOW));
   assert.equal(user.status, "active");
-  assert.equal(user.retention.finalStatus, "failed");
-  assert.match(user.retention.finalLastError, /mail down/);
-  assert.equal(calls.email.includes("final"), true);
-  assert.ok(calls.notifications.some(item => item.eventId === `account-retention:${user._id}:final`));
+  assert.equal(user.retention.warningStatus, "failed");
+  assert.match(user.retention.warningLastError, /mail down/);
+  assert.deepEqual(calls.email, ["warning"]);
+  assert.equal(calls.notifications.some(item => item.eventId === `account-retention:${user._id}:final`), false);
 });
 
 test("repeated hourly runs create each retention notification once", async () => {
@@ -159,15 +163,15 @@ test("email failure does not prevent outbox notification persistence", async () 
   assert.deepEqual(item.calls.notifications.map(notification => notification.recipientId), [item.user._id]);
 });
 
-test("outbox failure does not prevent email delivery and keeps account protected pending retry", async () => {
+test("outbox failure does not prevent warning email delivery and blocks the final milestone", async () => {
   const item = fixture({ ageDays: 45, failNotification: true });
   await item.service.processRetention(new Date(NOW));
-  assert.deepEqual(item.calls.email, ["warning", "final"]);
+  assert.deepEqual(item.calls.email, ["warning"]);
   assert.equal(item.user.retention.warningStatus, "sent");
-  assert.equal(item.user.retention.finalStatus, "sent");
-  assert.equal(item.user.retention.finalNotificationStatus, "failed");
+  assert.equal(item.user.retention.warningNotificationStatus, "failed");
+  assert.equal(item.user.retention.finalStatus, "pending");
   assert.equal(item.user.status, "active");
-  assert.match(item.user.retention.finalNotificationLastError, /outbox down/);
+  assert.match(item.user.retention.warningNotificationLastError, /outbox down/);
 });
 
 test("financial obligations suppress the final email and in-app notification", async () => {

@@ -12,6 +12,7 @@ const BidWallet = require("../models/DataEntryBidWallet");
 const BidTransaction = require("../models/DataEntryBidTransaction");
 const BidPurchase = require("../models/DataEntryBidPurchase");
 const Withdrawal = require("../models/DataEntryWithdrawal");
+const jobArchiveService = require("../services/jobArchiveService");
 
 const router = express.Router();
 
@@ -239,9 +240,25 @@ router.post("/jobs/:id/publish", async (req, res) => {
   }
 
   try {
+    const draft = await Order.findOne({ _id: req.params.id, status: "draft" }).lean();
+    if (!draft) {
+      return res.status(409).json({
+        success: false,
+        message: "Only draft jobs can be published."
+      });
+    }
+    const publishedAt = new Date();
+    const archiveFields = jobArchiveService.archiveFields({
+      publishedAt,
+      durationMinutes: jobArchiveService.durationFor({
+        service: "data-entry",
+        category: draft.category,
+        config: await jobArchiveService.getConfig()
+      })
+    });
     const job = await Order.findOneAndUpdate(
       { _id: req.params.id, status: "draft" },
-      { $set: { status: "published", publishedAt: new Date() } },
+      { $set: { status: "published", publishedAt, ...archiveFields } },
       { returnDocument: 'after', runValidators: true }
     );
 

@@ -51,7 +51,7 @@ function publicAssignment(task) {
 
 router.get("/available", async (req, res) => {
   try {
-    const tasks = await NotesTask.find({ status: "available" })
+    const tasks = await NotesTask.find({ status: "available", archiveStatus: { $ne: "archived" }, $or: [{ archiveAt: null }, { archiveAt: { $exists: false } }, { archiveAt: { $gt: new Date() } }] })
       .sort({ createdAt: -1 })
       .limit(100)
       .lean();
@@ -170,7 +170,9 @@ router.get("/:id/audio", async (req, res) => {
 
     const role = String(req.user?.role || "").toLowerCase();
     const isAdmin = role === "admin" || role === "founder" || role === "notes_operator";
-    const isPublicTask = task.status === "available";
+    const isPublicTask = task.status === "available" &&
+      task.archiveStatus !== "archived" &&
+      (!task.archiveAt || new Date(task.archiveAt) > new Date());
     const isOwnAssignment =
       ["assigned", "submitted", "completed"].includes(task.status) &&
       String(task.assignedUserId || "") === String(req.user?._id || "");
@@ -351,6 +353,8 @@ router.post("/:id/claim", requireNotesMembership, async (req, res) => {
       const task = await NotesTask.findOne({
         _id: req.params.id,
         status: "available",
+        archiveStatus: { $ne: "archived" },
+        $or: [{ archiveAt: null }, { archiveAt: { $exists: false } }, { archiveAt: { $gt: new Date() } }],
         durationMinutes: { $gte: 1 }
       }).session(session);
 
@@ -401,7 +405,7 @@ router.post("/:id/claim", requireNotesMembership, async (req, res) => {
       const expiresAt = new Date(now.getTime() + ASSIGNMENT_WINDOW_MS);
 
       const updatedTask = await NotesTask.findOneAndUpdate(
-        { _id: task._id, status: "available" },
+        { _id: task._id, status: "available", archiveStatus: { $ne: "archived" }, $or: [{ archiveAt: null }, { archiveAt: { $exists: false } }, { archiveAt: { $gt: now } }] },
         {
           $set: {
             status: "assigned",

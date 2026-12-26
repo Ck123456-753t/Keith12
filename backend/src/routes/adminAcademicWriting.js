@@ -10,6 +10,7 @@ const BidPackage = require("../models/AcademicBidPackage");
 const BidWallet = require("../models/AcademicBidWallet");
 const BidTransaction = require("../models/AcademicBidTransaction");
 const AdminAuditLog = require("../models/AdminAuditLog");
+const jobArchiveService = require("../services/jobArchiveService");
 
 const router = express.Router();
 router.use(requireAuth, (req, res, next) => {
@@ -77,7 +78,14 @@ router.patch("/jobs/:id/status", async (req, res, next) => {
   try {
     const job = await Job.findById(req.params.id);
     if (!job) return res.status(404).json({ success: false, message: "Job not found." });
-    if (job.status === "draft" && req.body.status === "published") job.publishedAt = new Date();
+    if (job.status === "draft" && req.body.status === "published") {
+      job.publishedAt = new Date();
+      const archiveFields = jobArchiveService.archiveFields({
+        publishedAt: job.publishedAt,
+        durationMinutes: job.archiveDurationMinutes || jobArchiveService.durationFor({ service: "academic-writing", category: job.serviceCategory, config: await jobArchiveService.getConfig() })
+      });
+      Object.assign(job, archiveFields);
+    }
     const before = job.status; job.status = req.body.status; await job.save();
     await AdminAuditLog.create({ adminId: req.user._id, targetUserId: req.user._id, action: "academic_job_status_changed", reason: `Changed academic job ${job._id} from ${before} to ${job.status}`, before: { status: before }, after: { status: job.status }, ipAddress: String(req.ip || "").slice(0, 100) });
     return res.json({ success: true, job });
