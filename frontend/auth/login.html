@@ -159,13 +159,13 @@ input:focus{border-color:var(--blue2);box-shadow:0 0 0 3px #2379ee24}
       <div class="form-top">
         <div class="mini">Welcome back</div>
         <h2>Log in to your account.</h2>
-        <p>Enter the credentials associated with your PrimeTask Workspace account.</p>
+        <p>Enter your login details below.</p>
       </div>
 
       <form id="loginForm" novalidate>
         <div class="field">
           <label for="identifier">Email or username</label>
-          <input id="identifier" name="identifier" autocomplete="username" placeholder="Enter email or username" required maxlength="254">
+          <input id="identifier" name="identifier" autocomplete="username" placeholder="Enter your email or username" required maxlength="254">
         </div>
 
         <div class="field">
@@ -177,22 +177,18 @@ input:focus{border-color:var(--blue2);box-shadow:0 0 0 3px #2379ee24}
         </div>
 
         <div class="row">
-          <label class="remember" for="remember">
-            <input id="remember" name="remember" type="checkbox" autocomplete="off">
-            Remember this device
-          </label>
           <a class="inline-link" href="forgot-password.html">Forgot password?</a>
         </div>
 
         <div class="message" id="formMessage" role="status" aria-live="polite"></div>
 
-        <button class="primary" id="submitButton" type="submit">Log in securely <span aria-hidden="true">→</span></button>
+        <button class="primary" id="submitButton" type="submit">Log in <span aria-hidden="true">→</span></button>
       </form>
 
       <div class="divider">NEW TO PRIMETASK?</div>
 
       <div class="register">
-        Create your account and get started.<br>
+        New to PrimeTask Workspace? Create an account.<br>
         <a href="register.html">Register for PrimeTask →</a>
       </div>
 
@@ -266,8 +262,7 @@ input:focus{border-color:var(--blue2);box-shadow:0 0 0 3px #2379ee24}
         credentials: "include",
         body: JSON.stringify({
           identifier: identifier.value.trim(),
-          password: password.value,
-          remember: document.getElementById("remember").checked
+          password: password.value
         })
       });
 

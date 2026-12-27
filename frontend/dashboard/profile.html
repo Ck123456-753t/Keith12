@@ -7,6 +7,81 @@
 <title>My Profile | PrimeTask Workspace</title>
 <style>
 *{box-sizing:border-box}
+
+/* Open navy-blue profile layout */
+body{
+  background:#061225;
+  color:#e8eef8;
+}
+
+main{
+  width:100%;
+  max-width:none;
+  padding:32px 5%;
+}
+
+h1{
+  color:#ffffff;
+  font-size:28px;
+  margin-bottom:30px;
+}
+
+h2{
+  color:#8ab4ff;
+}
+
+.card,
+.picture-card{
+  background:transparent;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  padding:0;
+}
+
+.card{
+  margin-top:20px;
+}
+
+.picture-card{
+  display:flex;
+  align-items:center;
+  gap:18px;
+  margin:24px 0 30px;
+}
+
+.field-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  column-gap:50px;
+  row-gap:0;
+  margin-top:20px;
+}
+
+.field{
+  min-width:0;
+  padding:17px 0;
+  border:0;
+  border-bottom:1px solid #20334d;
+  border-radius:0;
+  background:transparent;
+}
+
+.field small{
+  color:#9aacc4;
+  display:block;
+  margin-bottom:5px;
+}
+
+.field strong{
+  color:#e8eef8;
+}
+
+@media(max-width:720px){
+  main{padding:70px 20px 30px}
+  .field-grid,.form-grid{grid-template-columns:1fr}
+}
+
 body{margin:0;background:#061225;color:#e8eef8;font:15px/1.5 system-ui,Arial,sans-serif}
 .layout{min-height:100vh;display:block;}
 aside{padding:22px 14px;background:#071326;border-right:1px solid #20334d}
@@ -177,23 +252,22 @@ input:focus{outline:2px solid #3b82f6;outline-offset:1px}
 <div class="layout">
 <main>
 <h1>My Profile</h1>
-<p class="muted">Manage your PrimeTask Workspace account.</p>
+
 
 <section class="card">
-<h2>Profile information</h2>
-<p class="muted">Review your account details, selected service and sponsor.</p>
+<h2>Account details</h2>
 
 
 <section class="picture-card" aria-labelledby="pictureHeading">
   <img id="picturePreview" class="picture-preview" alt="Profile picture" hidden>
   <div id="picturePlaceholder" class="picture-preview picture-placeholder" aria-hidden="true">👤</div>
   <div class="picture-copy">
-    <h2 id="pictureHeading">Profile picture</h2>
-    <p>JPG, PNG, or WebP. Maximum size: 3 MB.</p>
+    <h2 id="pictureHeading" hidden>Profile picture</h2>
+
     <form id="pictureForm" class="picture-actions">
       <input id="pictureFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
-      <button id="choosePictureButton" type="button">Choose image</button>
-      <button id="uploadPictureButton" type="submit" disabled>Upload picture</button>
+      <button id="choosePictureButton" type="button">Change photo</button>
+      <button id="uploadPictureButton" type="submit" disabled hidden>Upload picture</button>
       <button id="removePictureButton" class="danger" type="button" hidden>Remove picture</button>
     </form>
     <div id="pictureStatus" class="picture-status" role="status" aria-live="polite"></div>
@@ -202,23 +276,9 @@ input:focus{outline:2px solid #3b82f6;outline-offset:1px}
 
 <div id="profileGrid" class="field-grid"></div>
 
-<section class="profile-preference" aria-labelledby="emailPreferenceHeading">
-  <h2 id="emailPreferenceHeading">Email updates</h2>
-  <p>Choose whether PrimeTask may send you occasional service updates. Account and security messages are not affected.</p>
-  <label class="preference-toggle" for="marketingEmailOptIn">
-    <input id="marketingEmailOptIn" type="checkbox">
-    <span>Send me PrimeTask Workspace service updates by email</span>
-  </label>
-  <button id="saveEmailPreference" class="action" type="button">Save email preference</button>
-  <p id="emailPreferenceMessage" role="status" aria-live="polite"></p>
-</section>
 
-<section class="profile-preference" aria-labelledby="pushPreferenceHeading">
-  <h2 id="pushPreferenceHeading">Account notifications</h2>
-  <p>Receive account activity alerts on this device, including deposit, withdrawal, membership and security updates. Notifications can arrive when you are signed out, provided this browser and device allow background notifications.</p>
-  <button id="enablePushNotifications" class="action" type="button">Enable device notifications</button>
-  <p id="pushPreferenceMessage" role="status" aria-live="polite"></p>
-</section>
+
+
 
 <div class="actions">
 <button id="editButton" class="action primary" type="button" hidden>
@@ -268,9 +328,6 @@ const form = document.getElementById("profileForm");
 const editButton = document.getElementById("editButton");
 const saveButton = document.getElementById("saveButton");
 const cancelButton = document.getElementById("cancelButton");
-const marketingEmailOptIn = document.getElementById("marketingEmailOptIn");
-const saveEmailPreference = document.getElementById("saveEmailPreference");
-const emailPreferenceMessage = document.getElementById("emailPreferenceMessage");
 
 let currentUser = null;
 let saving = false;
@@ -350,7 +407,6 @@ function displayService(value) {
 
 function renderProfile(user) {
   grid.replaceChildren();
-  marketingEmailOptIn.checked = Boolean(user.marketingEmailOptIn);
 
   addField("First name", user.firstName);
   addField("Last name", user.lastName);
@@ -366,22 +422,6 @@ function renderProfile(user) {
   addField("Display currency", "USD");
 }
 
-saveEmailPreference.addEventListener("click", async () => {
-  saveEmailPreference.disabled = true;
-  emailPreferenceMessage.textContent = "Saving preference…";
-  try {
-    const result = await request(apiRoot() + "/profile/marketing-email", {
-      method: "PATCH",
-      body: JSON.stringify({ marketingEmailOptIn: marketingEmailOptIn.checked })
-    });
-    if (currentUser) currentUser.marketingEmailOptIn = result.marketingEmailOptIn;
-    emailPreferenceMessage.textContent = result.message || "Email preference saved.";
-  } catch (error) {
-    emailPreferenceMessage.textContent = error.message || "Could not save the email preference.";
-  } finally {
-    saveEmailPreference.disabled = false;
-  }
-});
 
 function startEditing() {
   if (!currentUser || saving) return;
@@ -468,7 +508,8 @@ pictureFile.addEventListener("change", () => {
   }
 
   uploadPictureButton.disabled = pictureBusy;
-  setPictureStatus("Selected: " + selectedPicture.name);
+  setPictureStatus("");
+  pictureForm.requestSubmit();
 });
 
 pictureForm.addEventListener("submit", async event => {
@@ -697,45 +738,7 @@ document.getElementById("signOut").addEventListener("click", async () => {
 loadProfile();
 </script>
 
-<script>
-(function () {
-  const button = document.getElementById("enablePushNotifications");
-  const status = document.getElementById("pushPreferenceMessage");
-  if (!button || !status) return;
 
-  if (!("Notification" in window)) {
-    button.disabled = true;
-    status.textContent = "This browser does not support notifications.";
-    return;
-  }
-
-  if (Notification.permission === "granted") {
-    status.textContent = "Notification permission is already enabled for this browser.";
-    button.textContent = "Register this device";
-  } else if (Notification.permission === "denied") {
-    status.textContent = "Notifications are blocked. Change this site's permission in browser settings.";
-  }
-
-  button.addEventListener("click", async function () {
-    if (typeof window.PTWEnablePushNotifications !== "function") {
-      status.textContent = "Notification setup is unavailable. Refresh the page and try again.";
-      return;
-    }
-
-    button.disabled = true;
-    status.textContent = "Registering this device…";
-    try {
-      const result = await window.PTWEnablePushNotifications();
-      status.textContent = result.message || "This device is registered for account notifications.";
-      button.textContent = "Device notifications enabled";
-    } catch (error) {
-      status.textContent = error.message || "Could not enable notifications on this device.";
-    } finally {
-      button.disabled = false;
-    }
-  });
-})();
-</script>
 
 <script>
 

@@ -256,7 +256,7 @@ input.invalid{border-color:var(--danger)}
       <div class="form-top">
         <div class="mini">Create your account</div>
         <h2>Join the workspace.</h2>
-        <p>Enter your details below. Use information you can access later because account recovery is considerably harder when the email is fictional.</p>
+        <p>Enter your details below to create your account.</p>
       </div>
 
       <div class="progress" aria-hidden="true">
@@ -272,47 +272,47 @@ input.invalid{border-color:var(--danger)}
 
           <div class="field">
             <label for="firstName">First name</label>
-            <input id="firstName" name="firstName" autocomplete="given-name" placeholder="Your first name" required maxlength="60">
+            <input id="firstName" name="firstName" autocomplete="given-name" placeholder="Enter your first name" required maxlength="60">
           </div>
 
           <div class="field">
             <label for="lastName">Last name</label>
-            <input id="lastName" name="lastName" autocomplete="family-name" placeholder="Your last name" required maxlength="60">
+            <input id="lastName" name="lastName" autocomplete="family-name" placeholder="Enter your last name" required maxlength="60">
           </div>
 
           <div class="field full">
             <label for="username">Username</label>
-            <input id="username" name="username" autocomplete="username" placeholder="Choose a username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9_]+">
-            <div class="hint">3–30 characters. Use lowercase or uppercase letters, numbers or underscores.</div>
+            <input id="username" name="username" autocomplete="username" placeholder="Enter your username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9_]+">
+            <div class="hint">3–30 characters. Letters, numbers and underscores only.</div>
           </div>
 
           <div class="field full">
             <label for="email">Email address</label>
-            <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required maxlength="254">
+            <input id="email" name="email" type="email" autocomplete="email" placeholder="Enter your email address" required maxlength="254">
           </div>
 
           <div class="field full">
             <label for="phone">Phone number</label>
-            <input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="e.g. 0712345678" required maxlength="20">
-            <div class="hint">Use a number you control. Country-specific formatting can be validated by the server.</div>
+            <input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="Enter your phone number" pattern="\+254[17][0-9]{8}" required maxlength="13" title="Enter a Kenyan mobile number in international format, e.g. +254712345678 or +254112345666">
+            <div class="hint">Use international format, e.g. +254712345678.</div>
           </div>
 
           <div class="field full">
             <label for="password">Create password</label>
             <div class="input-wrap">
-              <input class="password-input" id="password" name="password" type="password" autocomplete="new-password" placeholder="Create a strong password" required minlength="10" maxlength="128">
+              <input class="password-input" id="password" name="password" type="password" autocomplete="new-password" placeholder="Enter your password" required minlength="6" maxlength="128">
               <button class="toggle" type="button" data-toggle="password">SHOW</button>
             </div>
             <div class="strength" aria-hidden="true">
               <span></span><span></span><span></span><span></span>
             </div>
-            <div class="strength-text" id="strengthText">Use at least 10 characters.</div>
+            <div class="strength-text" id="strengthText">Use at least 6 characters.</div>
           </div>
 
           <div class="field full">
             <label for="confirmPassword">Confirm password</label>
             <div class="input-wrap">
-              <input class="password-input" id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" placeholder="Enter your password again" required minlength="10" maxlength="128">
+              <input class="password-input" id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" placeholder="Confirm your password" required minlength="6" maxlength="128">
               <button class="toggle" type="button" data-toggle="confirmPassword">SHOW</button>
             </div>
           </div>
@@ -325,13 +325,6 @@ input.invalid{border-color:var(--danger)}
             <a href="../terms.html" target="_blank" rel="noopener">Terms of Service</a>
             and
             <a href="../privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.
-          </label>
-        </div>
-
-        <div class="checkline">
-          <input id="marketingEmailOptIn" name="marketingEmailOptIn" type="checkbox">
-          <label for="marketingEmailOptIn">
-            I’d like to receive occasional PrimeTask Workspace service updates by email. This is optional; I can unsubscribe or change this preference at any time.
           </label>
         </div>
 
@@ -501,7 +494,6 @@ input.invalid{border-color:var(--danger)}
       phone: document.getElementById("phone").value.trim(),
       password: password.value,
       termsAccepted: document.getElementById("termsAccepted").checked,
-      marketingEmailOptIn: document.getElementById("marketingEmailOptIn").checked,
       sponsorUsername: sponsorUsername,
       selectedService: new URLSearchParams(window.location.search).get("service") || ""
     };
