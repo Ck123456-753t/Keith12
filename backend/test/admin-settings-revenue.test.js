@@ -11,6 +11,7 @@ process.env.JWT_SECRET =
   "ptw-v3-route-test-secret-only";
 
 const User = require("../src/models/User");
+const UserSession = require("../src/models/UserSession");
 const PlatformSetting = require("../src/models/PlatformSetting");
 const AdminAuditLog = require("../src/models/AdminAuditLog");
 const MembershipPurchase = require("../src/models/MembershipPurchase");
@@ -26,6 +27,8 @@ const originalAuthorizeRequestDevice =
 
 const originals = {
   findById: User.findById,
+  sessionFindOne: UserSession.findOne,
+  sessionUpdateOne: UserSession.updateOne,
   findOne: PlatformSetting.findOne,
   findOneAndUpdate: PlatformSetting.findOneAndUpdate,
   auditCreate: AdminAuditLog.create,
@@ -49,6 +52,9 @@ function makeSettingsDocument() {
     key: "platform",
     registrationEnabled: settingState.registrationEnabled,
     maintenanceMode: settingState.maintenanceMode,
+    membershipUpgradesEnabled: settingState.membershipUpgradesEnabled,
+    membershipUpgradePricingRule: settingState.membershipUpgradePricingRule,
+    membershipUpgradeRules: settingState.membershipUpgradeRules,
     exchangeRateKesPerUsd: settingState.exchangeRateKesPerUsd ?? null,
     updatedAt: settingState.updatedAt,
     updatedBy: settingState.updatedBy || null,
@@ -56,6 +62,9 @@ function makeSettingsDocument() {
       settingState = {
         registrationEnabled: this.registrationEnabled,
         maintenanceMode: this.maintenanceMode,
+        membershipUpgradesEnabled: this.membershipUpgradesEnabled,
+        membershipUpgradePricingRule: this.membershipUpgradePricingRule,
+        membershipUpgradeRules: this.membershipUpgradeRules,
         exchangeRateKesPerUsd: this.exchangeRateKesPerUsd,
         updatedAt: this.updatedAt,
         updatedBy: this.updatedBy
@@ -68,7 +77,13 @@ function makeSettingsDocument() {
 
 function cookieFor(role) {
   const token = jwt.sign(
-    { sub: adminId, role },
+    {
+      sub: adminId,
+      role,
+      sv: 0,
+      jti: `settings-test-${role}`,
+      did: "507f1f77bcf86cd799439012"
+    },
     process.env.JWT_SECRET,
     {
       expiresIn: "5m",
@@ -121,6 +136,9 @@ beforeEach(() => {
   settingState = {
     registrationEnabled: true,
     maintenanceMode: false,
+    membershipUpgradesEnabled: true,
+    membershipUpgradePricingRule: "price_difference",
+    membershipUpgradeRules: [],
     exchangeRateKesPerUsd: null,
     updatedAt: new Date("2026-01-01T00:00:00.000Z")
   };
@@ -143,6 +161,14 @@ beforeEach(() => {
       sessionVersion: 0
     })
   });
+
+  UserSession.findOne = () => ({
+    select: async () => ({
+      _id: "507f1f77bcf86cd799439013",
+      deviceId: "507f1f77bcf86cd799439012"
+    })
+  });
+  UserSession.updateOne = async () => ({ modifiedCount: 1 });
 
   // This suite tests settings and revenue routes, not device authorization.
   deviceAccessService.authorizeRequestDevice = async () => ({
@@ -167,6 +193,8 @@ beforeEach(() => {
 
 afterEach(() => {
   User.findById = originals.findById;
+  UserSession.findOne = originals.sessionFindOne;
+  UserSession.updateOne = originals.sessionUpdateOne;
   deviceAccessService.authorizeRequestDevice =
     originalAuthorizeRequestDevice;
   PlatformSetting.findOne = originals.findOne;
@@ -214,6 +242,9 @@ test("settings endpoint returns platform defaults", async () => {
   assert.equal(body.success, true);
   assert.equal(body.data.registrationEnabled, true);
   assert.equal(body.data.maintenanceMode, false);
+  assert.equal(body.data.membershipUpgradesEnabled, true);
+  assert.equal(body.data.membershipUpgradePricingRule, "price_difference");
+  assert.deepEqual(body.data.membershipUpgradeRules, []);
   assert.equal(body.data.exchangeRateKesPerUsd, null);
 });
 
@@ -271,6 +302,34 @@ test("exchange rate can be saved and is included in the audit log", async () => 
   assert.equal(settingState.exchangeRateKesPerUsd, 130.25);
   assert.equal(auditEntries.length, 1);
   assert.match(auditEntries[0].reason, /exchangeRateKesPerUsd/);
+});
+
+test("upgrade policy settings can be saved and returned", async () => {
+  authenticatedRole = "founder";
+  const rules = [{
+    fromPlanKey: "start",
+    toPlanKeys: ["ascend", "premium"],
+    enabled: true
+  }];
+
+  const { response, body } = await request("/api/admin/settings", {
+    method: "PUT",
+    role: "founder",
+    body: {
+      membershipUpgradesEnabled: false,
+      membershipUpgradePricingRule: "price_difference",
+      membershipUpgradeRules: rules
+    }
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(body.success, true);
+  assert.equal(body.data.membershipUpgradesEnabled, false);
+  assert.equal(body.data.membershipUpgradePricingRule, "price_difference");
+  assert.deepEqual(body.data.membershipUpgradeRules, rules);
+  assert.equal(settingState.membershipUpgradesEnabled, false);
+  assert.deepEqual(settingState.membershipUpgradeRules, rules);
+  assert.equal(auditEntries.length, 1);
 });
 
 test("exchange rate rejects values outside range or with excess precision", async () => {

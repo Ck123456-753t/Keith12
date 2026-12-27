@@ -47,6 +47,38 @@ const membershipPurchaseSchema = new mongoose.Schema(
       maxlength: 80
     },
 
+    purchaseType: {
+      type: String,
+      enum: ["new", "upgrade"],
+      default: "new",
+      required: true,
+      immutable: true
+    },
+
+    sourceMembershipId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Membership",
+      default: null,
+      immutable: true
+    },
+
+    sourcePlanKey: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      default: null,
+      immutable: true,
+      maxlength: 80
+    },
+
+    sourcePriceCents: {
+      type: Number,
+      default: null,
+      min: 0,
+      validate: value => value === null || Number.isSafeInteger(value),
+      immutable: true
+    },
+
     // Monetary values are stored as integer minor units.
     // USD is the platform currency; KSh is only the Daraja payment amount.
     priceCents: {
@@ -54,6 +86,21 @@ const membershipPurchaseSchema = new mongoose.Schema(
       required: true,
       immutable: true,
       min: 1,
+      validate: Number.isSafeInteger
+    },
+
+    // The amount actually payable for this purchase. For ordinary purchases
+    // this equals priceCents; upgrades store the authoritative price delta.
+    paymentAmountCents: {
+      type: Number,
+      required: true,
+      immutable: true,
+      min: 1,
+      default: function () {
+        return this.purchaseType === "upgrade"
+          ? undefined
+          : this.priceCents;
+      },
       validate: Number.isSafeInteger
     },
 

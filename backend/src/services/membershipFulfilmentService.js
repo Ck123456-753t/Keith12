@@ -47,6 +47,16 @@ async function fulfilMembershipPurchase(purchaseId, options = {}) {
         throw codedError("ALREADY_FULFILLED");
       }
 
+      const paymentAmountCents = Number.isSafeInteger(purchase.paymentAmountCents)
+        ? purchase.paymentAmountCents
+        : purchase.purchaseType === "upgrade"
+          ? null
+          : purchase.priceCents;
+
+      if (!Number.isSafeInteger(paymentAmountCents) || paymentAmountCents < 1) {
+        throw codedError("INVALID_PURCHASE_SNAPSHOT");
+      }
+
       const amounts = purchase.commissionAmountsCentsSnapshot;
       const commissionsEnabled = purchase.commissionEnabledSnapshot;
 
@@ -94,9 +104,9 @@ async function fulfilMembershipPurchase(purchaseId, options = {}) {
           {
             userId: purchaser._id,
             currency: "USD",
-            availableBalanceCents: { $gte: purchase.priceCents }
+            availableBalanceCents: { $gte: paymentAmountCents }
           },
-          { $inc: { availableBalanceCents: -purchase.priceCents } },
+          { $inc: { availableBalanceCents: -paymentAmountCents } },
           { returnDocument: "after", session }
         );
 
@@ -107,34 +117,57 @@ async function fulfilMembershipPurchase(purchaseId, options = {}) {
             membershipPurchaseId: purchase._id,
             userId: purchaser._id,
             type: "membership_purchase",
-            amountCents: purchase.priceCents,
+            amountCents: paymentAmountCents,
             currency: "USD",
             status: "completed",
             reference: purchase.purchaseReference,
-            description: `Membership purchase: ${purchase.planKey}`,
+              description: purchase.purchaseType === "upgrade"
+                ? `Membership upgrade: ${purchase.sourcePlanKey || "current"} to ${purchase.planKey}`
+                : `Membership purchase: ${purchase.planKey}`,
             completedAt: now
           }],
           { session }
         );
       }
 
-      // Preserve any existing paid access, including a future-dated membership.
-      const latestMembership = await Membership.findOne({
-        userId: purchaser._id,
-        status: "active",
-        expiresAt: { $gt: now }
-      })
-        .sort({ expiresAt: -1, _id: -1 })
-        .select("expiresAt")
-        .session(session);
+      const sourceMembership = purchase.purchaseType === "upgrade"
+        ? await Membership.findOne({
+            _id: purchase.sourceMembershipId,
+            userId: purchaser._id,
+            status: "active",
+            startsAt: { $lte: now },
+            expiresAt: { $gt: now }
+          }).session(session)
+        : null;
 
-      const startsAt = latestMembership &&
-        latestMembership.expiresAt > now
-        ? new Date(latestMembership.expiresAt)
-        : now;
+      if (purchase.purchaseType === "upgrade" && !sourceMembership) {
+        throw codedError("UPGRADE_SOURCE_CHANGED");
+      }
+
+      // A new purchase preserves existing paid time by starting after the
+      // latest active membership. An upgrade swaps the active tier now and
+      // preserves the source membership's expiry date.
+      const latestMembership = purchase.purchaseType === "upgrade"
+        ? null
+        : await Membership.findOne({
+            userId: purchaser._id,
+            status: "active",
+            expiresAt: { $gt: now }
+          })
+            .sort({ expiresAt: -1, _id: -1 })
+            .select("expiresAt")
+            .session(session);
+
+      const startsAt = purchase.purchaseType === "upgrade"
+        ? now
+        : latestMembership && latestMembership.expiresAt > now
+          ? new Date(latestMembership.expiresAt)
+          : now;
 
       const expiresAt = new Date(
-        startsAt.getTime() + purchase.durationDays * 86400000
+        purchase.purchaseType === "upgrade"
+          ? sourceMembership.expiresAt.getTime()
+          : startsAt.getTime() + purchase.durationDays * 86400000
       );
 
       if (!Number.isFinite(expiresAt.getTime())) {
@@ -156,6 +189,27 @@ async function fulfilMembershipPurchase(purchaseId, options = {}) {
       });
 
       await membership.save({ session });
+
+      if (sourceMembership) {
+        const cancelled = await Membership.updateOne(
+          {
+            _id: sourceMembership._id,
+            userId: purchaser._id,
+            status: "active"
+          },
+          {
+            $set: {
+              status: "cancelled",
+              cancelledAt: now
+            }
+          },
+          { session }
+        );
+
+        if (cancelled.modifiedCount !== 1) {
+          throw codedError("UPGRADE_SOURCE_CHANGED");
+        }
+      }
 
       await createAccountNotification({
         recipientId: purchaser._id,

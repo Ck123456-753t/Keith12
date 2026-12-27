@@ -9,6 +9,10 @@ const { fulfilMembershipPurchase } = require("../services/membershipFulfilmentSe
 const MembershipPlan = require("../models/MembershipPlan");
 const Membership = require("../models/Membership");
 const requireAuth = require("../middleware/requireAuth");
+const {
+  codedError,
+  getUpgradeQuoteForPurchase
+} = require("../services/membershipUpgradeService");
 
 const router = express.Router();
 
@@ -21,12 +25,30 @@ function serializePlan(plan) {
     name: plan.name,
     description: plan.description,
     price: Number((plan.priceCents / 100).toFixed(2)),
+    priceCents: plan.priceCents,
     currency: "USD",
     durationDays: plan.durationDays,
     services: plan.services,
     commissionEnabled: plan.commissionEnabled,
     mpesaAmountKes: plan.mpesaAmountKes
   };
+}
+
+function normalizePhoneNumber(rawPhone) {
+  if (typeof rawPhone !== "string") return null;
+
+  const digits = rawPhone.trim().replace(/[\s()-]/g, "");
+  if (/^0[17]\d{8}$/.test(digits)) return "254" + digits.slice(1);
+  if (/^\+254[17]\d{8}$/.test(digits)) return digits.slice(1);
+  if (/^254[17]\d{8}$/.test(digits)) return digits;
+  return null;
+}
+
+function validIdempotencyKey(value) {
+  return typeof value === "string" &&
+    value.length >= 8 &&
+    value.length <= 150 &&
+    /^[A-Za-z0-9._:-]+$/.test(value);
 }
 
 /*
@@ -94,6 +116,7 @@ router.get("/", async (req, res) => {
             planId: String(current.planId),
             planKey: current.planKey,
             price: Number((current.priceCents / 100).toFixed(2)),
+            priceCents: current.priceCents,
             currency: "USD",
             services: current.services,
             status: "active",
@@ -124,6 +147,343 @@ router.get("/", async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Could not load membership status."
+    });
+  }
+});
+
+/*
+ * POST /api/membership/upgrades/quote
+ *
+ * Returns a server-calculated upgrade quote. The destination ID is the only
+ * pricing input accepted from the client; current membership and all prices
+ * are read from MongoDB.
+ */
+router.post("/upgrades/quote", async (req, res) => {
+  try {
+    const destinationMembershipId = req.body?.destinationMembershipId;
+    const quote = await getUpgradeQuoteForPurchase({
+      userId: req.user._id,
+      destinationMembershipId
+    });
+
+    return res.json({ success: true, quote });
+  } catch (error) {
+    const statusByCode = {
+      INVALID_DESTINATION_MEMBERSHIP: 400,
+      ACTIVE_MEMBERSHIP_REQUIRED: 409,
+      UPGRADES_DISABLED: 409,
+      SAME_MEMBERSHIP_LEVEL: 409,
+      LOWER_MEMBERSHIP_LEVEL: 409,
+      UPGRADE_NOT_PERMITTED: 403,
+      DESTINATION_UNAVAILABLE: 404,
+      CURRENT_PLAN_UNAVAILABLE: 409,
+      INVALID_UPGRADE_PRICING_RULE: 409,
+      MEMBERSHIP_CHANGED: 409
+    };
+
+    return res.status(statusByCode[error.code] || 500).json({
+      success: false,
+      code: error.code || "UPGRADE_QUOTE_FAILED",
+      message: error.message || "Could not calculate the upgrade quote."
+    });
+  }
+});
+
+/*
+ * POST /api/membership/upgrades
+ *
+ * Revalidates the quote and creates an ordinary MembershipPurchase snapshot
+ * with purchaseType=upgrade, then uses the same Daraja STK integration as a
+ * new membership purchase. It never activates access itself.
+ *
+ * Headers:
+ *   Idempotency-Key: unique client-generated request key
+ *
+ * Body:
+ *   { "destinationMembershipId": "...", "phoneNumber": "..." }
+ */
+router.post("/upgrades", async (req, res) => {
+  try {
+    const idempotencyKey = req.get("Idempotency-Key");
+    if (!validIdempotencyKey(idempotencyKey)) {
+      return res.status(400).json({
+        success: false,
+        code: "INVALID_IDEMPOTENCY_KEY",
+        message: "A valid Idempotency-Key header is required."
+      });
+    }
+
+    if (process.env.DARAJA_LIVE_ENABLED !== "true") {
+      return res.status(503).json({
+        success: false,
+        code: "DARAJA_DISABLED",
+        message: "Membership payments are temporarily unavailable."
+      });
+    }
+
+    const destinationMembershipId = req.body?.destinationMembershipId;
+    const phoneNumber = normalizePhoneNumber(req.body?.phoneNumber);
+
+    if (!phoneNumber) {
+      return res.status(400).json({
+        success: false,
+        code: "INVALID_PHONE",
+        message: "Enter a valid Kenyan mobile number."
+      });
+    }
+
+    const existing = await MembershipPurchase.findOne({
+      purchaserUserId: req.user._id,
+      idempotencyKey
+    }).lean();
+
+    if (existing) {
+      if (
+        existing.purchaseType !== "upgrade" ||
+        String(existing.planId) !== String(destinationMembershipId) ||
+        existing.phoneNumber !== phoneNumber
+      ) {
+        return res.status(409).json({
+          success: false,
+          code: "IDEMPOTENCY_CONFLICT",
+          message: "This key was already used for different upgrade details."
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        reused: true,
+        message: "This upgrade payment already exists. No additional STK prompt was sent.",
+        purchase: serializePurchase(existing)
+      });
+    }
+
+    let quote;
+    try {
+      quote = await getUpgradeQuoteForPurchase({
+        userId: req.user._id,
+        destinationMembershipId
+      });
+    } catch (error) {
+      const statusByCode = {
+        INVALID_DESTINATION_MEMBERSHIP: 400,
+        ACTIVE_MEMBERSHIP_REQUIRED: 409,
+        UPGRADES_DISABLED: 409,
+        SAME_MEMBERSHIP_LEVEL: 409,
+        LOWER_MEMBERSHIP_LEVEL: 409,
+        UPGRADE_NOT_PERMITTED: 403,
+        DESTINATION_UNAVAILABLE: 404,
+        CURRENT_PLAN_UNAVAILABLE: 409,
+        INVALID_UPGRADE_PRICING_RULE: 409,
+        MEMBERSHIP_CHANGED: 409
+      };
+      return res.status(statusByCode[error.code] || 500).json({
+        success: false,
+        code: error.code || "UPGRADE_REVALIDATION_FAILED",
+        message: error.message || "Could not revalidate the upgrade."
+      });
+    }
+
+    if (!quote.paymentAvailable) {
+      return res.status(409).json({
+        success: false,
+        code: "UPGRADE_PAYMENT_CONFIGURATION_MISSING",
+        message: "The upgrade payment amount is not configured. Contact an administrator."
+      });
+    }
+
+    const inProgress = await MembershipPurchase.findOne({
+      purchaserUserId: req.user._id,
+      purchaseType: "upgrade",
+      sourceMembershipId: quote.currentMembership.id,
+      membershipId: null,
+      paymentStatus: { $in: ["pending", "verification_required", "verified"] }
+    }).lean();
+
+    if (inProgress) {
+      return res.status(409).json({
+        success: false,
+        code: "UPGRADE_IN_PROGRESS",
+        message: "An upgrade payment for your current membership is already in progress.",
+        purchase: serializePurchase(inProgress)
+      });
+    }
+
+    let purchase;
+    try {
+      purchase = await MembershipPurchase.create({
+        idempotencyKey,
+        purchaserUserId: req.user._id,
+        planId: quote.destinationMembership.id,
+        planKey: quote.destinationMembership.key,
+        purchaseType: "upgrade",
+        sourceMembershipId: quote.currentMembership.id,
+        sourcePlanKey: quote.currentMembership.planKey,
+        sourcePriceCents: quote.currentMembership.priceCents,
+        priceCents: quote.destinationMembership.priceCents,
+        paymentAmountCents: quote.amountCents,
+        currency: "USD",
+        expectedAmountKes: quote.expectedAmountKes,
+        durationDays: quote.destinationMembership.durationDays,
+        services: quote.destinationMembership.services,
+        commissionEnabledSnapshot: false,
+        commissionAmountsCentsSnapshot: [0, 0, 0, 0],
+        phoneNumber,
+        paymentStatus: "pending",
+        stkInitiatedAt: new Date()
+      });
+    } catch (error) {
+      if (error.code === 11000) {
+        const concurrent = await MembershipPurchase.findOne({
+          purchaserUserId: req.user._id,
+          idempotencyKey
+        }).lean();
+
+        if (concurrent) {
+          return res.status(200).json({
+            success: true,
+            reused: true,
+            message: "This upgrade payment already exists. No additional STK prompt was sent.",
+            purchase: serializePurchase(concurrent)
+          });
+        }
+      }
+      throw error;
+    }
+
+    let stkResult;
+    try {
+      stkResult = await initiateStkPush({
+        phoneNumber,
+        amountKes: purchase.expectedAmountKes,
+        accountReference: purchase._id.toString(),
+        transactionDesc: "PTW membership upgrade"
+      });
+    } catch (error) {
+      await MembershipPurchase.updateOne(
+        { _id: purchase._id, paymentStatus: "pending" },
+        {
+          $set: {
+            paymentStatus: "verification_required",
+            failureCode: error.code || "STK_OUTCOME_UNKNOWN",
+            failureDescription: "STK initiation outcome is uncertain. Reconciliation is required."
+          }
+        }
+      );
+
+      return res.status(202).json({
+        success: true,
+        code: "RECONCILIATION_REQUIRED",
+        message: "The payment request outcome is uncertain. Do not start another upgrade.",
+        purchase: serializePurchase(await MembershipPurchase.findById(purchase._id).lean())
+      });
+    }
+
+    if (stkResult.mode !== "live") {
+      await MembershipPurchase.updateOne(
+        { _id: purchase._id, paymentStatus: "pending" },
+        {
+          $set: {
+            paymentStatus: "verification_required",
+            failureCode: "DARAJA_NOT_AVAILABLE",
+            failureDescription: "No confirmed STK initiation. Reconciliation is required."
+          }
+        }
+      );
+      return res.status(503).json({
+        success: false,
+        code: "DARAJA_NOT_AVAILABLE",
+        message: "The payment provider did not initiate a confirmed request.",
+        purchaseReference: purchase.purchaseReference
+      });
+    }
+
+    if (!stkResult.accepted) {
+      await MembershipPurchase.updateOne(
+        { _id: purchase._id, paymentStatus: "pending" },
+        {
+          $set: {
+            paymentStatus: "failed",
+            failureCode: String(stkResult.responseCode || "STK_REJECTED").slice(0, 80),
+            failureDescription: String(
+              stkResult.responseDescription || "Daraja did not accept the STK request."
+            ).slice(0, 500)
+          }
+        }
+      );
+      return res.status(502).json({
+        success: false,
+        code: "STK_REJECTED",
+        message: "Daraja did not accept the payment request.",
+        purchaseReference: purchase.purchaseReference
+      });
+    }
+
+    if (
+      typeof stkResult.checkoutRequestId !== "string" || !stkResult.checkoutRequestId ||
+      typeof stkResult.merchantRequestId !== "string" || !stkResult.merchantRequestId
+    ) {
+      await MembershipPurchase.updateOne(
+        { _id: purchase._id, paymentStatus: "pending" },
+        {
+          $set: {
+            paymentStatus: "verification_required",
+            failureCode: "STK_IDENTIFIERS_MISSING",
+            failureDescription: "Provider response lacked request identifiers. Reconciliation is required."
+          }
+        }
+      );
+      return res.status(202).json({
+        success: true,
+        code: "RECONCILIATION_REQUIRED",
+        message: "The provider response requires reconciliation.",
+        purchase: serializePurchase(await MembershipPurchase.findById(purchase._id).lean())
+      });
+    }
+
+    try {
+      const persisted = await MembershipPurchase.updateOne(
+        { _id: purchase._id, paymentStatus: "pending", checkoutRequestId: null },
+        {
+          $set: {
+            checkoutRequestId: stkResult.checkoutRequestId,
+            merchantRequestId: stkResult.merchantRequestId
+          }
+        },
+        { runValidators: true }
+      );
+
+      if (persisted.matchedCount !== 1) throw codedError("CHECKOUT_PERSISTENCE_UNCONFIRMED");
+    } catch (error) {
+      await MembershipPurchase.updateOne(
+        { _id: purchase._id, paymentStatus: "pending" },
+        {
+          $set: {
+            paymentStatus: "verification_required",
+            failureCode: error.code || "CHECKOUT_ID_CONFLICT",
+            failureDescription: "Checkout identifiers could not be safely recorded. Reconciliation is required."
+          }
+        }
+      );
+      return res.status(202).json({
+        success: true,
+        code: "RECONCILIATION_REQUIRED",
+        message: "The payment request requires reconciliation.",
+        purchase: serializePurchase(await MembershipPurchase.findById(purchase._id).lean())
+      });
+    }
+
+    return res.status(202).json({
+      success: true,
+      message: "Upgrade payment request accepted. Membership changes await independent payment verification.",
+      purchase: serializePurchase(await MembershipPurchase.findById(purchase._id).lean())
+    });
+  } catch (error) {
+    console.error("Membership upgrade initiation error:", error.code || error.message);
+    return res.status(500).json({
+      success: false,
+      code: error.code || "UPGRADE_INITIATION_FAILED",
+      message: "Could not initiate the membership upgrade."
     });
   }
 });
@@ -290,7 +650,9 @@ router.post("/purchases", async (req, res) => {
         purchaserUserId: req.user._id,
         planId: plan._id,
         planKey: plan.key,
+        purchaseType: "new",
         priceCents: plan.priceCents,
+        paymentAmountCents: plan.priceCents,
         currency: "USD",
         expectedAmountKes: plan.mpesaAmountKes,
         durationDays: plan.durationDays,
@@ -672,8 +1034,10 @@ router.post("/purchases/wallet", async (req, res) => {
         purchaserUserId: req.user._id,
         planId: plan._id,
         planKey: plan.key,
+        purchaseType: "new",
         paymentMethod: "wallet",
         priceCents: plan.priceCents,
+        paymentAmountCents: plan.priceCents,
         currency: "USD",
         expectedAmountKes: undefined,
         durationDays: plan.durationDays,
@@ -784,8 +1148,13 @@ router.post("/purchases/wallet", async (req, res) => {
 function serializePurchase(purchase) {
   return {
     purchaseReference: purchase.purchaseReference,
+    purchaseType: purchase.purchaseType || "new",
     planKey: purchase.planKey,
-    amount: Number((purchase.priceCents / 100).toFixed(2)),
+    sourcePlanKey: purchase.sourcePlanKey || null,
+    amount: Number(((Number.isSafeInteger(purchase.paymentAmountCents)
+      ? purchase.paymentAmountCents
+      : purchase.priceCents) / 100).toFixed(2)),
+    destinationPrice: Number((purchase.priceCents / 100).toFixed(2)),
     currency: "USD",
     paymentMethod: purchase.paymentMethod || "daraja",
     expectedAmountKes: purchase.expectedAmountKes ?? null,

@@ -288,3 +288,91 @@ test("wallet fulfilment cannot bypass Daraja payment verification", async t => {
   assert.equal(savedPurchase.paymentMethod, "daraja");
   assert.equal(savedPurchase.paymentStatus, "pending");
 });
+
+test("verified wallet upgrade debits the delta and atomically swaps membership tiers", async t => {
+  if (!uri) return t.skip("PTW_TEST_MONGODB_URI is not configured");
+
+  const { userId, plan: sourcePlan } = await createFixture({
+    balanceCents: 10000,
+    priceCents: 2300
+  });
+  const suffix = randomUUID().replace(/-/g, "");
+  const destinationPlan = await MembershipPlan.create({
+    _id: new mongoose.Types.ObjectId(),
+    key: `upgrade-destination-${suffix.slice(0, 14)}`,
+    name: "Upgrade Destination",
+    priceCents: 3500,
+    currency: "USD",
+    durationDays: 30,
+    services: ["data-entry", "transcription"],
+    commissionAmountsCents: [0, 0, 0, 0],
+    commissionEnabled: false,
+    active: true,
+    mpesaAmountKes: null
+  });
+  fixturePlanIds.push(destinationPlan._id);
+
+  const sourceExpiresAt = new Date(Date.now() + 10 * 86400000);
+  const sourceMembership = await Membership.create({
+    userId,
+    planId: sourcePlan._id,
+    planKey: sourcePlan.key,
+    priceCents: sourcePlan.priceCents,
+    currency: "USD",
+    services: sourcePlan.services,
+    status: "active",
+    startsAt: new Date(Date.now() - 86400000),
+    expiresAt: sourceExpiresAt,
+    activatedAt: new Date(Date.now() - 86400000)
+  });
+
+  const upgradePurchase = await MembershipPurchase.create({
+    purchaserUserId: userId,
+    planId: destinationPlan._id,
+    planKey: destinationPlan.key,
+    idempotencyKey: `upgrade-wallet-${suffix}`,
+    purchaseType: "upgrade",
+    sourceMembershipId: sourceMembership._id,
+    sourcePlanKey: sourcePlan.key,
+    sourcePriceCents: sourcePlan.priceCents,
+    priceCents: destinationPlan.priceCents,
+    paymentAmountCents: 1200,
+    currency: "USD",
+    paymentMethod: "wallet",
+    durationDays: destinationPlan.durationDays,
+    services: destinationPlan.services,
+    commissionEnabledSnapshot: false,
+    commissionAmountsCentsSnapshot: [0, 0, 0, 0],
+    paymentStatus: "pending"
+  });
+  fixturePurchaseIds.push(upgradePurchase._id);
+
+  const result = await fulfilMembershipPurchase(upgradePurchase._id, {
+    paymentMethod: "wallet"
+  });
+
+  const wallet = await Wallet.findOne({ userId }).lean();
+  assert.equal(wallet.availableBalanceCents, 8800);
+
+  const ledger = await WalletTransaction.find({
+    membershipPurchaseId: upgradePurchase._id
+  }).lean();
+  assert.equal(ledger.length, 1);
+  assert.equal(ledger[0].amountCents, 1200);
+
+  const destinationMembership = await Membership.findOne({
+    purchaseId: upgradePurchase._id
+  }).lean();
+  assert.equal(result.membershipId, String(destinationMembership._id));
+  assert.equal(destinationMembership.status, "active");
+  assert.equal(destinationMembership.priceCents, 3500);
+  assert.equal(destinationMembership.expiresAt.getTime(), sourceExpiresAt.getTime());
+
+  const savedSource = await Membership.findById(sourceMembership._id).lean();
+  assert.equal(savedSource.status, "cancelled");
+  assert.ok(savedSource.cancelledAt);
+
+  const savedPurchase = await MembershipPurchase.findById(upgradePurchase._id).lean();
+  assert.equal(savedPurchase.paymentStatus, "verified");
+  assert.equal(savedPurchase.paymentAmountCents, 1200);
+});

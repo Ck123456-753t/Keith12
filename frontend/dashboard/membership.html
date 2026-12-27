@@ -8,147 +8,621 @@
 <meta name="theme-color" content="#061225">
 <title>Membership | PrimeTask Workspace</title>
 <style>
+
 *{box-sizing:border-box}
-body{margin:0;background:#061225;color:#e8eef8;font:15px/1.55 system-ui,Arial,sans-serif}
-.layout{min-height:100vh;display:block;}
-aside{padding:22px 14px;background:#071326;border-right:1px solid #20334d}
-.brand{font-size:18px;font-weight:800;margin:0 0 22px}
-.brand small{display:block;color:#9aacc4;font-size:12px;font-weight:400}
-nav{display:grid;gap:6px}
-nav a,nav button{display:block;padding:10px 12px;border:0;border-radius:9px;background:transparent;color:#a9bad0;text-decoration:none;text-align:left;font:inherit;cursor:pointer}
-nav a.active,nav a:hover,nav button:hover{background:#142944;color:white}
-main{padding:28px;min-width:0;max-width:1200px;width:100%}
-h1{margin:0 0 5px;font-size:28px}
-h2{font-size:18px;margin:0 0 12px}
-p{margin:7px 0}
-.muted{color:#9aacc4}
-.card{margin-top:20px;padding:20px;background:#0b1a30;border:1px solid #20334d;border-radius:15px;min-width:0}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:15px}
-.plan{padding:17px;background:#081426;border:1px solid #29415f;border-radius:12px;min-width:0}
-.checkout-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:10px}
-.checkout-actions button{flex:1 1 145px}
-.wallet-balance{padding:12px 14px;margin:12px 0;border:1px solid #29415f;border-radius:10px;background:#081426;font-weight:700;overflow-wrap:anywhere}
-.price{font-size:25px;font-weight:800;margin:10px 0}
-.tag{display:inline-block;padding:4px 9px;border-radius:20px;background:#142944;color:#bfdbfe;font-size:12px}
-.list{padding-left:20px;color:#cbd7e8}
-.notice{margin-top:14px;color:#93c5fd;overflow-wrap:anywhere}
-.notice.error{color:#fca5a5}
-.notice.success{color:#86efac}
-.row{padding:13px 0;border-bottom:1px solid #20334d;overflow-wrap:anywhere}
-.row:last-child{border-bottom:0}
-button{padding:9px 13px;border:1px solid #29415f;border-radius:9px;background:#142944;color:white;font:inherit;cursor:pointer}
-button:disabled{opacity:.6;cursor:not-allowed}
+
+:root{
+  --obsidian:#080D0C;
+  --surface:#101914;
+  --surface-2:#112019;
+  --surface-3:#17251D;
+  --border:#293B30;
+  --border-soft:#1E3026;
+  --text:#F0FDF4;
+  --muted:#91A99A;
+  --emerald:#16834B;
+  --mint:#6EE7B7;
+  --gold:#D9B96D;
+}
+
+html{min-height:100%;scroll-behavior:smooth}
+
+body{
+  margin:0;
+  min-height:100vh;
+  background:
+    radial-gradient(ellipse at 12% 0%,rgba(22,131,75,.13),transparent 36%),
+    radial-gradient(ellipse at 95% 55%,rgba(168,139,75,.055),transparent 32%),
+    var(--obsidian);
+  color:var(--text);
+  font:15px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+
+.layout{min-height:100vh;display:block}
+
+main{
+  width:100%;
+  max-width:1240px;
+  margin:0 auto;
+  padding:62px 36px 70px;
+  min-width:0;
+}
+
+h1,h2,h3,h4,p{margin-top:0}
+
+.membership-hero{
+  padding:20px 0 27px;
+  max-width:760px;
+}
+
+.membership-eyebrow{
+  display:inline-flex;
+  align-items:center;
+  gap:9px;
+  color:var(--mint);
+  font-size:11px;
+  font-weight:800;
+  letter-spacing:.17em;
+  margin-bottom:17px;
+}
+
+.membership-eyebrow:before{
+  content:"";
+  width:25px;
+  height:2px;
+  background:var(--mint);
+  border-radius:5px;
+}
+
+.membership-hero h1{
+  margin:0;
+  font-size:clamp(34px,5vw,55px);
+  line-height:1.08;
+  letter-spacing:-2px;
+  font-weight:850;
+  color:#F0FDF4;
+}
+
+.membership-hero p{
+  color:var(--muted);
+  font-size:15px;
+  margin:14px 0 0;
+  max-width:540px;
+}
+
+.notice{
+  margin:14px 0;
+  color:#86EFAC;
+  font-size:13px;
+  overflow-wrap:anywhere;
+}
+
+.notice.error{color:#FDA4AF}
+.notice.success{color:#86EFAC}
+
+#pageMessage{
+  padding:11px 15px;
+  border:1px solid var(--border-soft);
+  border-radius:10px;
+  background:rgba(16,25,20,.7);
+}
+
+.card{
+  margin-top:25px;
+  padding:27px;
+  background:linear-gradient(145deg,rgba(18,32,24,.94),rgba(12,21,16,.97));
+  border:1px solid var(--border);
+  border-radius:19px;
+  min-width:0;
+  box-shadow:0 15px 45px rgba(0,0,0,.13);
+}
+
+.card h2{
+  font-size:19px;
+  font-weight:750;
+  letter-spacing:-.4px;
+  color:#F0FDF4;
+  margin:0 0 17px;
+}
+
+#currentMembership{
+  color:#C7D8CC;
+  overflow-wrap:anywhere;
+}
+
+#currentMembership p{margin:10px 0}
+
+#currentMembership h3{
+  color:var(--mint);
+  font-size:14px;
+  margin:18px 0 8px;
+}
+
+#currentMembership .tag{
+  display:inline-block;
+  padding:5px 12px;
+  border:1px solid #326449;
+  border-radius:30px;
+  background:#153A28;
+  color:var(--mint);
+  font-size:12px;
+  font-weight:750;
+}
+
+.muted{color:var(--muted)}
+
+.wallet-balance{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:19px 21px;
+  margin:18px 0 24px;
+  border:1px solid #34513E;
+  border-radius:14px;
+  background:linear-gradient(115deg,#142B1D,#102019);
+  color:#D9FBE7;
+  font-size:14px;
+  font-weight:700;
+  overflow-wrap:anywhere;
+}
+
+.wallet-balance:before{
+  content:"WALLET";
+  color:var(--mint);
+  font-size:10px;
+  letter-spacing:.14em;
+  font-weight:850;
+  flex-shrink:0;
+}
+
+.wallet-balance.notice.error:before{content:"WALLET STATUS"}
+
+#plansHeading{margin-bottom:5px}
+
+#plansHeading+p{
+  color:var(--muted);
+  font-size:13px;
+}
+
+.plan-grid{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:18px;
+  margin-top:19px;
+  align-items:stretch;
+}
+
+.plan{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  padding:25px 21px 21px;
+  border:1px solid #34483D;
+  border-radius:18px;
+  background:linear-gradient(155deg,#14231A,#0D1711 75%);
+  overflow:hidden;
+  transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease;
+}
+
+.plan:hover{
+  transform:translateY(-5px);
+  border-color:#63866D;
+  box-shadow:0 18px 40px rgba(0,0,0,.25);
+}
+
+.plan:before{
+  content:"";
+  position:absolute;
+  top:0;
+  left:20px;
+  right:20px;
+  height:2px;
+  background:linear-gradient(90deg,transparent,var(--mint),transparent);
+  opacity:.65;
+}
+
+.plan h3{
+  color:#F0FDF4;
+  font-size:26px;
+  line-height:1.2;
+  font-weight:850;
+  letter-spacing:.045em;
+  margin:7px 0 8px;
+}
+
+.plan h3:before{
+  content:"MEMBERSHIP PLAN";
+  display:block;
+  color:var(--mint);
+  font-size:10px;
+  font-weight:800;
+  letter-spacing:.16em;
+  margin-bottom:12px;
+}
+
+.plan>p.muted{
+  color:#91A99A;
+  font-size:13px;
+  min-height:40px;
+  margin:0;
+}
+
+.price{
+  color:var(--mint);
+  font-size:34px;
+  line-height:1.2;
+  font-weight:850;
+  letter-spacing:-1.2px;
+  margin:20px 0 5px;
+}
+
+.plan>p:not(.price):not(.muted){
+  color:#91A99A;
+  font-size:12px;
+  font-weight:650;
+  letter-spacing:.08em;
+  margin:4px 0 17px;
+}
+
+.plan h4{
+  color:#A7C8B2;
+  font-size:11px;
+  font-weight:800;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  margin:10px 0 8px;
+}
+
+.list{
+  list-style:none;
+  padding:0;
+  margin:0 0 20px;
+  color:#D1E5D8;
+  font-size:13px;
+}
+
+.list li{
+  position:relative;
+  padding:6px 0 6px 23px;
+}
+
+.list li:before{
+  content:"✓";
+  position:absolute;
+  left:0;
+  color:var(--mint);
+  font-weight:900;
+}
+
+.membership-checkout{
+  margin-top:auto;
+  padding-top:15px;
+}
+
+.checkout-actions{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  margin-top:8px;
+}
+
+.checkout-actions button{
+  width:100%;
+  min-height:47px;
+  padding:12px 13px;
+  border:1px solid #456A54;
+  border-radius:10px;
+  background:#183E2C;
+  color:#E8FFF0;
+  font:inherit;
+  font-size:13px;
+  font-weight:750;
+  cursor:pointer;
+  transition:background .2s ease,border-color .2s ease,transform .2s ease;
+}
+
+.checkout-actions button:hover:not(:disabled){
+  background:#21603D;
+  border-color:#6EE7B7;
+  transform:translateY(-1px);
+}
+
+.checkout-actions button:disabled{
+  opacity:.55;
+  cursor:not-allowed;
+}
+
+.checkout-actions .mpesa-button{
+  background:transparent;
+  border-color:#456A54;
+  color:#E5F4E9;
+}
+
+.checkout-actions .mpesa-button:hover:not(:disabled){
+  background:#183E2C;
+}
+
+.checkout-actions .wallet-button{
+  background:#16834B;
+  border-color:#16834B;
+  color:white;
+}
+
+.checkout-actions .wallet-button:hover:not(:disabled){
+  background:#1C995A;
+}
+
+.plan-ascend{
+  border-color:#3C8B60;
+  background:linear-gradient(155deg,#10291B,#102017 75%);
+  box-shadow:0 12px 34px rgba(22,131,75,.09);
+}
+
+.plan-ascend:before{
+  background:linear-gradient(90deg,transparent,#6EE7B7,transparent);
+  height:3px;
+  opacity:1;
+}
+
+.plan-ascend:after{
+  content:"MOST POPULAR";
+  position:absolute;
+  top:17px;
+  right:15px;
+  padding:5px 9px;
+  border:1px solid #397C53;
+  border-radius:30px;
+  background:#173C27;
+  color:#86EFAC;
+  font-size:9px;
+  font-weight:850;
+  letter-spacing:.06em;
+}
+
+.plan-ascend h3:before{content:"02 / ADVANCED"}
+
+.plan-start h3:before{content:"01 / ENTRY"}
+
+.plan-platinum{
+  border-color:#806A3D;
+  background:linear-gradient(155deg,#252116,#191810 75%);
+}
+
+.plan-platinum:before{
+  background:linear-gradient(90deg,transparent,#D9B96D,transparent);
+}
+
+.plan-platinum h3{color:#F6E8C2}
+.plan-platinum h3:before{content:"03 / EXCLUSIVE";color:var(--gold)}
+.plan-platinum .price{color:#E8CA83}
+.plan-platinum .list{color:#F0E7D2}
+.plan-platinum .list li:before{color:#E8CA83}
+.plan-platinum h4{color:#D9B96D}
+
+.plan-platinum .checkout-actions .wallet-button{
+  background:#8C7137;
+  border-color:#A88B4B;
+  color:#FFF7E5;
+}
+
+.plan-platinum .checkout-actions .wallet-button:hover:not(:disabled){
+  background:#A18443;
+}
+
+.plan-platinum .checkout-actions .mpesa-button{
+  border-color:#806A3D;
+  color:#F0E7D2;
+}
+
+.plan-platinum .checkout-actions .mpesa-button:hover:not(:disabled){
+  background:#382E1B;
+}
+
+.plan .notice{
+  font-size:12px;
+  margin:12px 0 0;
+}
+
+.upgrade-checkout{
+  margin-top:16px;
+  padding-top:15px;
+  border-top:1px solid rgba(110,231,183,.18);
+}
+
+.upgrade-label{
+  color:var(--mint);
+  font-size:11px;
+  font-weight:850;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+}
+
+.upgrade-quote{
+  margin:10px 0 0;
+  padding:11px 12px;
+  border:1px solid #34513E;
+  border-radius:10px;
+  background:rgba(20,43,29,.55);
+  color:#D9FBE7;
+  font-size:12px;
+}
+
+.upgrade-quote strong{color:#F0FDF4}
+
+.upgrade-button{
+  width:100%;
+  min-height:43px;
+  margin-top:9px;
+  padding:10px 13px;
+  border:1px solid #6EE7B7;
+  border-radius:10px;
+  background:transparent;
+  color:#D9FBE7;
+  font:inherit;
+  font-size:13px;
+  font-weight:750;
+  cursor:pointer;
+}
+
+.upgrade-button:hover:not(:disabled){background:#183E2C}
+.upgrade-button:disabled{opacity:.55;cursor:not-allowed}
+
+.upgrade-proceed{background:#16834B;color:#fff}
+.upgrade-proceed:hover:not(:disabled){background:#1C995A}
+
+button{
+  font-family:inherit;
+}
+
+button:focus-visible,
+a:focus-visible{
+  outline:2px solid var(--mint);
+  outline-offset:3px;
+}
+
 [hidden]{display:none!important}
-@media(max-width:720px){.layout{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid #20334d}nav{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:17px}.grid{grid-template-columns:1fr}}
 
+/* Shared PrimeTask navigation */
+.ptw-menu-wrap{
+  position:fixed;
+  top:20px;
+  right:24px;
+  z-index:9999;
+  font-family:inherit;
+}
 
-/* PrimeTask shared dropdown navigation */
-.ptw-menu-wrap {
-  position: fixed;
-  top: 18px;
-  right: 20px;
-  z-index: 9999;
-  font-family: inherit;
+.ptw-menu-toggle{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:44px;
+  height:44px;
+  padding:0;
+  border:1px solid #34483D;
+  border-radius:12px;
+  background:#14231A;
+  color:#D1E5D8;
+  box-shadow:0 8px 24px rgba(0,0,0,.25);
+  cursor:pointer;
+  font-size:21px;
 }
-.ptw-menu-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 42px;
-  height: 42px;
-  padding: 0;
-  border: 1px solid #29415f;
-  border-radius: 12px;
-  background: #0b1a30;
-  color: #e8eef8;
-  box-shadow: 0 5px 16px rgba(0,0,0,.18);
-  cursor: pointer;
-  font-size: 21px;
-}
-.ptw-menu-toggle:hover { background: #122642; }
+
+.ptw-menu-toggle:hover{background:#1B3625}
+
 .ptw-menu-toggle:focus-visible,
 .ptw-menu-link:focus-visible,
-.ptw-signout:focus-visible {
-  outline: 3px solid #8ab4ff;
-  outline-offset: 2px;
+.ptw-signout:focus-visible{
+  outline:3px solid var(--mint);
+  outline-offset:2px;
 }
-.ptw-menu-panel {
-  position: absolute;
-  top: calc(100% + 9px);
-  right: 0;
-  width: min(270px, calc(100vw - 32px));
-  max-height: min(75vh, 560px);
-  overflow-y: auto;
-  padding: 9px;
-  border: 1px solid #20334d;
-  border-radius: 15px;
-  background: #0b1a30;
-  box-shadow: 0 14px 38px rgba(0,0,0,.35);
+
+.ptw-menu-panel{
+  position:absolute;
+  top:calc(100% + 10px);
+  right:0;
+  width:min(270px,calc(100vw - 32px));
+  max-height:min(75vh,560px);
+  overflow-y:auto;
+  padding:9px;
+  border:1px solid #34483D;
+  border-radius:15px;
+  background:#101914;
+  box-shadow:0 18px 45px rgba(0,0,0,.5);
 }
-.ptw-menu-panel[hidden] { display: none !important; }
-.ptw-menu-heading {
-  padding: 9px 11px 11px;
-  color: #9aacc4;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: .12em;
-  text-transform: uppercase;
+
+.ptw-menu-panel[hidden]{display:none!important}
+
+.ptw-menu-heading{
+  padding:9px 11px 11px;
+  color:#91A99A;
+  font-size:11px;
+  font-weight:800;
+  letter-spacing:.12em;
+  text-transform:uppercase;
 }
-.ptw-menu-link {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 11px 12px;
-  margin: 2px 0;
-  border-radius: 9px;
-  color: #c5d2e4;
-  text-decoration: none;
-  font-size: 14px;
-  font-weight: 600;
+
+.ptw-menu-link{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  padding:11px 12px;
+  margin:2px 0;
+  border-radius:9px;
+  color:#C5D8CB;
+  text-decoration:none;
+  font-size:14px;
+  font-weight:600;
 }
-.ptw-menu-icon {
-  display: inline-flex;
-  width: 23px;
-  justify-content: center;
-  color: #9aacc4;
-  font-size: 17px;
+
+.ptw-menu-icon{
+  display:inline-flex;
+  width:23px;
+  justify-content:center;
+  color:#91A99A;
+  font-size:17px;
 }
-.ptw-menu-link:hover { background: #122642; }
-.ptw-menu-link[aria-current="page"] {
-  background: #17365d;
-  color: #8ab4ff;
+
+.ptw-menu-link:hover{background:#1B3023}
+
+.ptw-menu-link[aria-current="page"]{
+  background:#183E2C;
+  color:#6EE7B7;
 }
-.ptw-menu-link[aria-current="page"] .ptw-menu-icon {
-  color: #8ab4ff;
+
+.ptw-menu-link[aria-current="page"] .ptw-menu-icon{color:#6EE7B7}
+
+.ptw-menu-divider{
+  height:1px;
+  margin:8px 4px;
+  background:#293B30;
 }
-.ptw-menu-divider {
-  height: 1px;
-  margin: 8px 4px;
-  background: #20334d;
+
+.ptw-signout{
+  display:flex;
+  width:100%;
+  align-items:center;
+  gap:11px;
+  padding:11px 12px;
+  border:0;
+  border-radius:9px;
+  background:transparent;
+  color:#FDA4AF;
+  text-align:left;
+  font:inherit;
+  font-size:14px;
+  font-weight:700;
+  cursor:pointer;
 }
-.ptw-signout {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 11px;
-  padding: 11px 12px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: #ffaaa4;
-  text-align: left;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
+
+.ptw-signout:hover{background:#35212B}
+
+@media(max-width:900px){
+  main{padding:65px 24px 50px}
+  .plan-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-.ptw-signout:hover { background: #35212b; }
-@media(max-width:480px) {
-  .ptw-menu-wrap { top: 10px; right: 10px; }
-  .ptw-menu-toggle { width: 40px; height: 40px; }
-  main { padding-top: 64px; }
+
+@media(max-width:600px){
+  main{padding:76px 16px 38px}
+  .membership-hero{padding:13px 0 22px}
+  .membership-hero h1{font-size:37px;letter-spacing:-1.5px}
+  .card{padding:19px;margin-top:17px;border-radius:15px}
+  .plan-grid{grid-template-columns:1fr;gap:15px}
+  .plan{padding:23px 19px 19px}
+  .plan h3{font-size:25px}
+  .wallet-balance{align-items:flex-start;flex-direction:column;gap:5px}
+  .ptw-menu-wrap{top:12px;right:13px}
+  .ptw-menu-toggle{width:41px;height:41px}
 }
+
+@media(prefers-reduced-motion:reduce){
+  *,*:before,*:after{
+    scroll-behavior:auto!important;
+    transition:none!important;
+  }
+}
+
 </style>
 <link rel="icon" type="image/svg+xml" href="/assets/primetask-logo.svg">
 </head>
@@ -173,8 +647,11 @@ button:disabled{opacity:.6;cursor:not-allowed}
 
 <div class="layout">
 <main>
-<h1>Membership</h1>
-<p class="muted">Review available plans and check the status of your membership.</p>
+<header class="membership-hero">
+<div class="membership-eyebrow">MEMBERSHIP CENTER</div>
+<h1>Work without limits.</h1>
+<p>Choose an experience designed to elevate your productivity.</p>
+</header>
 
 <div id="pageMessage" class="notice" role="status" aria-live="polite">Loading membership details...</div>
 
@@ -202,6 +679,7 @@ button:disabled{opacity:.6;cursor:not-allowed}
 const $ = id => document.getElementById(id);
 const message = $("pageMessage");
 let authenticatedUser = null;
+let currentMembership = null;
 
 function apiRoot() {
   const me = window.PTW_AUTH_API_ME;
@@ -270,6 +748,7 @@ function showCurrent(data) {
   container.replaceChildren();
 
   const membership = data.membership || data.currentMembership || data.current || null;
+  currentMembership = membership;
   if (!membership) {
     addTextElement(container, "p", "You do not currently have an active membership.");
     return;
@@ -311,7 +790,11 @@ function showPlans(data) {
   plans.forEach(plan => {
     const planId = String(plan.id || plan._id || "");
     const card = document.createElement("article");
-    card.className = "plan";
+    const planSlug = String(plan.name || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    card.className = "plan" + (planSlug ? " plan-" + planSlug : "");
 
     addTextElement(card, "h3", safeText(plan.name, "Membership plan"));
     addTextElement(card, "p", safeText(plan.description, "Plan description not provided."), "muted");
@@ -336,11 +819,13 @@ function showPlans(data) {
     const walletButton = document.createElement("button");
     walletButton.type = "button";
     walletButton.textContent = "Purchase with Wallet";
+    walletButton.className = "wallet-button";
     walletButton.disabled = !planId;
 
     const mpesaButton = document.createElement("button");
     mpesaButton.type = "button";
     mpesaButton.textContent = "Pay with M-Pesa";
+    mpesaButton.className = "mpesa-button";
     mpesaButton.disabled = !planId;
 
     const status = addTextElement(checkout, "p", "", "notice");
@@ -392,6 +877,102 @@ function showPlans(data) {
     actions.append(walletButton, mpesaButton);
     checkout.append(actions, status);
     card.appendChild(checkout);
+
+    const currentPriceCents = currentMembership
+      ? Number(currentMembership.priceCents ?? Number(currentMembership.price) * 100)
+      : NaN;
+    const destinationPriceCents = Number(plan.priceCents ?? Number(plan.price) * 100);
+    const isHigherMembership = Boolean(
+      currentMembership &&
+      planId &&
+      String(currentMembership.planId || "") !== planId &&
+      Number.isSafeInteger(destinationPriceCents) &&
+      Number.isSafeInteger(currentPriceCents) &&
+      destinationPriceCents > currentPriceCents
+    );
+
+    if (isHigherMembership) {
+      const upgrade = document.createElement("div");
+      upgrade.className = "upgrade-checkout";
+      addTextElement(upgrade, "div", "Upgrade to this membership", "upgrade-label");
+
+      const quoteStatus = addTextElement(upgrade, "p", "Request a backend quote to see the amount payable.", "notice");
+      quoteStatus.setAttribute("role", "status");
+      quoteStatus.setAttribute("aria-live", "polite");
+
+      const quoteDetails = document.createElement("div");
+      quoteDetails.className = "upgrade-quote";
+      quoteDetails.hidden = true;
+
+      const quoteButton = document.createElement("button");
+      quoteButton.type = "button";
+      quoteButton.className = "upgrade-button";
+      quoteButton.textContent = "Get upgrade quote";
+      quoteButton.disabled = !planId;
+
+      const proceedButton = document.createElement("button");
+      proceedButton.type = "button";
+      proceedButton.className = "upgrade-button upgrade-proceed";
+      proceedButton.textContent = "Proceed to M-Pesa payment";
+      proceedButton.hidden = true;
+      proceedButton.disabled = true;
+
+      let quote = null;
+
+      quoteButton.addEventListener("click", async () => {
+        quoteButton.disabled = true;
+        proceedButton.disabled = true;
+        proceedButton.hidden = true;
+        quoteDetails.hidden = true;
+        quoteStatus.className = "notice";
+        quoteStatus.textContent = "Checking your active membership and upgrade policy...";
+
+        try {
+          const result = await request(apiRoot() + "/membership/upgrades/quote", {
+            method: "POST",
+            body: JSON.stringify({ destinationMembershipId: planId })
+          });
+
+          quote = result.quote || null;
+          if (!quote) throw new Error("The backend returned an empty upgrade quote.");
+
+          quoteDetails.replaceChildren();
+          addTextElement(quoteDetails, "div", "Current: " +
+            safeText(quote.currentMembership?.planName || quote.currentMembership?.planKey));
+          addTextElement(quoteDetails, "div", "Destination: " +
+            safeText(quote.destinationMembership?.name || quote.destinationMembership?.key));
+          addTextElement(quoteDetails, "div", "Amount payable: " +
+            formatPrice(quote.amount, quote.currency || "USD"));
+          if (quote.expectedAmountKes !== null && quote.expectedAmountKes !== undefined) {
+            addTextElement(quoteDetails, "div", "M-Pesa request: KSh " +
+              Number(quote.expectedAmountKes).toLocaleString("en-KE"));
+          }
+          quoteDetails.hidden = false;
+          quoteStatus.className = "notice success";
+          quoteStatus.textContent = "Quote calculated by the membership service. Revalidation happens again before payment.";
+          proceedButton.hidden = false;
+          proceedButton.disabled = !quote.paymentAvailable;
+          if (!quote.paymentAvailable) {
+            quoteStatus.className = "notice error";
+            quoteStatus.textContent = "This upgrade is not currently configured for payment. Contact an administrator.";
+          }
+        } catch (error) {
+          quote = null;
+          quoteStatus.className = "notice error";
+          quoteStatus.textContent = error.message || "Could not calculate the upgrade quote.";
+          quoteButton.disabled = false;
+        }
+      });
+
+      proceedButton.addEventListener("click", async () => {
+        if (!quote || proceedButton.disabled) return;
+        await proceedWithUpgrade(quote, proceedButton, quoteStatus);
+      });
+
+      upgrade.append(quoteButton, quoteDetails, proceedButton);
+      card.appendChild(upgrade);
+    }
+
     container.appendChild(card);
   });
 }
@@ -544,6 +1125,55 @@ async function purchaseMembership(planId, button, status) {
   }
 }
 
+async function proceedWithUpgrade(quote, button, status) {
+  const phoneNumber = String(authenticatedUser?.phone || "").trim();
+  if (!phoneNumber) {
+    status.className = "notice error";
+    status.textContent = "Your registered phone number could not be loaded. Update your profile before paying.";
+    return;
+  }
+
+  if (!button.dataset.idempotencyKey) {
+    button.dataset.idempotencyKey = createIdempotencyKey();
+  }
+
+  button.disabled = true;
+  button.textContent = "Requesting payment...";
+  status.className = "notice";
+  status.textContent = "Revalidating the upgrade and contacting the payment service...";
+
+  try {
+    const result = await request(apiRoot() + "/membership/upgrades", {
+      method: "POST",
+      headers: { "Idempotency-Key": button.dataset.idempotencyKey },
+      body: JSON.stringify({
+        destinationMembershipId: quote.destinationMembership?.id,
+        phoneNumber
+      })
+    });
+
+    const purchase = result.purchase || {};
+    if (purchase.paymentStatus === "verification_required") {
+      status.className = "notice error";
+      status.textContent = "Payment outcome needs reconciliation. Do not start another upgrade. Reference: " +
+        safeText(purchase.purchaseReference, "not available") + ".";
+      button.textContent = "Payment needs reconciliation";
+      return;
+    }
+
+    status.className = "notice success";
+    status.textContent = "M-Pesa payment request sent. Complete payment on your phone; your current membership remains unchanged until payment is verified.";
+    button.textContent = "Payment request sent";
+  } catch (error) {
+    status.className = "notice error";
+    status.textContent = error.message || "Upgrade payment could not be started.";
+    button.textContent = error.code === "DARAJA_DISABLED"
+      ? "Payments unavailable"
+      : "Retry payment";
+    if (error.code !== "DARAJA_DISABLED") button.disabled = false;
+  }
+}
+
 async function init() {
   try {
     const root = apiRoot();
@@ -561,19 +1191,19 @@ async function init() {
     const walletResult = results[2];
     let errors = [];
 
+    if (membershipResult.status === "fulfilled") {
+      showCurrent(membershipResult.value);
+    } else {
+      $("currentMembership").textContent = "Membership status could not be loaded.";
+      errors.push("Membership details could not be loaded.");
+    }
+
     if (planResult.status === "fulfilled") {
       showPlans(planResult.value);
     } else {
       $("plans").replaceChildren();
       addTextElement($("plans"), "p", planResult.reason.message || "Plans could not be loaded.", "notice error");
       errors.push("Plans could not be loaded.");
-    }
-
-    if (membershipResult.status === "fulfilled") {
-      showCurrent(membershipResult.value);
-    } else {
-      $("currentMembership").textContent = "Membership status could not be loaded.";
-      errors.push("Membership details could not be loaded.");
     }
 
     if (walletResult.status === "rejected") {

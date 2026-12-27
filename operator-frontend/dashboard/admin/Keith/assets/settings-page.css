@@ -82,6 +82,26 @@ body.network-admin[data-admin-page="settings"] .ptw-admin-field input {
   font: inherit;
 }
 
+body.network-admin[data-admin-page="settings"] .ptw-admin-field select,
+body.network-admin[data-admin-page="settings"] .ptw-admin-field textarea {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 7px;
+  padding: 10px 12px;
+  color: var(--na-text);
+  background: rgba(2, 15, 10, .92);
+  border: 1px solid var(--na-border);
+  border-radius: 10px;
+  font: inherit;
+}
+
+body.network-admin[data-admin-page="settings"] .ptw-admin-field textarea {
+  min-height: 160px;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
 body.network-admin[data-admin-page="settings"] .ptw-admin-field input:focus-visible,
 body.network-admin[data-admin-page="settings"] .ptw-admin-button:focus-visible {
   outline: 2px solid #75d6a0;

@@ -20,6 +20,15 @@ function publicSettings(doc) {
   return {
     registrationEnabled: doc.registrationEnabled,
     maintenanceMode: doc.maintenanceMode,
+    membershipUpgradesEnabled: doc.membershipUpgradesEnabled !== false,
+    membershipUpgradePricingRule: doc.membershipUpgradePricingRule || "price_difference",
+    membershipUpgradeRules: Array.isArray(doc.membershipUpgradeRules)
+      ? doc.membershipUpgradeRules.map(rule => ({
+          fromPlanKey: rule.fromPlanKey,
+          toPlanKeys: Array.isArray(rule.toPlanKeys) ? rule.toPlanKeys : [],
+          enabled: rule.enabled !== false
+        }))
+      : [],
     exchangeRateKesPerUsd: Number.isFinite(doc.exchangeRateKesPerUsd)
       ? doc.exchangeRateKesPerUsd
       : null,
@@ -51,14 +60,17 @@ router.put("/", requireFounder, async (req, res) => {
     const allowed = [
       "registrationEnabled",
       "maintenanceMode",
-      "exchangeRateKesPerUsd"
+      "exchangeRateKesPerUsd",
+      "membershipUpgradesEnabled",
+      "membershipUpgradePricingRule",
+      "membershipUpgradeRules"
     ];
     const keys = Object.keys(body);
 
     if (!keys.length || keys.some(key => !allowed.includes(key))) {
       return res.status(400).json({
         success: false,
-        message: "Only registrationEnabled, maintenanceMode, and exchangeRateKesPerUsd can be updated."
+        message: "Unsupported platform settings were supplied."
       });
     }
 
@@ -77,11 +89,71 @@ router.put("/", requireFounder, async (req, res) => {
             message: "Exchange rate must be a number from 1 to 1000 KES per USD, with at most four decimal places."
           });
         }
-      } else if (typeof body[key] !== "boolean") {
+      } else if (["registrationEnabled", "maintenanceMode", "membershipUpgradesEnabled"].includes(key) &&
+                 typeof body[key] !== "boolean") {
         return res.status(400).json({
           success: false,
           message: `${key} must be a boolean value.`
         });
+      }
+    }
+
+    if (
+      body.membershipUpgradePricingRule !== undefined &&
+      body.membershipUpgradePricingRule !== "price_difference"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "membershipUpgradePricingRule must be price_difference."
+      });
+    }
+
+    if (body.membershipUpgradeRules !== undefined) {
+      if (!Array.isArray(body.membershipUpgradeRules)) {
+        return res.status(400).json({
+          success: false,
+          message: "membershipUpgradeRules must be an array."
+        });
+      }
+
+      const seenSources = new Set();
+      for (const rule of body.membershipUpgradeRules) {
+        if (!rule || typeof rule !== "object" ||
+            typeof rule.fromPlanKey !== "string" ||
+            !/^[a-zA-Z0-9_-]{1,60}$/.test(rule.fromPlanKey.trim()) ||
+            !Array.isArray(rule.toPlanKeys) ||
+            !rule.toPlanKeys.length ||
+            typeof rule.enabled !== "boolean") {
+          return res.status(400).json({
+            success: false,
+            message: "Each membership upgrade rule requires fromPlanKey, a non-empty toPlanKeys array, and enabled."
+          });
+        }
+
+        const fromPlanKey = rule.fromPlanKey.trim().toLowerCase();
+        if (seenSources.has(fromPlanKey)) {
+          return res.status(400).json({
+            success: false,
+            message: "Each source membership can only have one upgrade rule."
+          });
+        }
+        seenSources.add(fromPlanKey);
+
+        const destinations = rule.toPlanKeys.map(value =>
+          typeof value === "string" ? value.trim().toLowerCase() : ""
+        );
+        if (
+          destinations.some(value => !/^[a-z0-9_-]{1,60}$/.test(value)) ||
+          new Set(destinations).size !== destinations.length
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "Membership upgrade destinations must be unique valid plan keys."
+          });
+        }
+
+        rule.fromPlanKey = fromPlanKey;
+        rule.toPlanKeys = destinations;
       }
     }
 

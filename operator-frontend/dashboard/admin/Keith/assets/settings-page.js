@@ -94,6 +94,37 @@
       data.maintenanceMode
     );
 
+    const upgrades = toggleRow(
+      "membershipUpgradesEnabled",
+      "Allow membership upgrades",
+      "The backend rejects every upgrade quote and payment initiation when disabled.",
+      data.membershipUpgradesEnabled !== false
+    );
+
+    const pricingLabel = element("label", "Upgrade pricing rule", "ptw-admin-field");
+    const pricingSelect = element("select");
+    pricingSelect.name = "membershipUpgradePricingRule";
+    const pricingOption = element("option", "Destination price minus current price");
+    pricingOption.value = "price_difference";
+    pricingSelect.appendChild(pricingOption);
+    pricingSelect.value = data.membershipUpgradePricingRule || "price_difference";
+    pricingLabel.append(
+      pricingSelect,
+      element("span", "The supported authoritative rule is destination membership price minus the current membership price.", "ptw-admin-muted")
+    );
+
+    const rulesLabel = element("label", "Allowed upgrade routes (JSON)", "ptw-admin-field");
+    const rulesInput = element("textarea");
+    rulesInput.name = "membershipUpgradeRules";
+    rulesInput.rows = 8;
+    rulesInput.spellcheck = false;
+    rulesInput.placeholder = '[{"fromPlanKey":"start","toPlanKeys":["ascend","premium"],"enabled":true}]';
+    rulesInput.value = JSON.stringify(data.membershipUpgradeRules || [], null, 2);
+    rulesLabel.append(
+      rulesInput,
+      element("span", "Leave this array empty to permit every higher-priced destination. Plan keys must match the membership plan configuration.", "ptw-admin-muted")
+    );
+
     const rateLabel = element("label", "KES per USD", "ptw-admin-field");
     const rateHelp = element(
       "span",
@@ -128,6 +159,9 @@
     const changed = () =>
       registration.input.checked !== data.registrationEnabled ||
       maintenance.input.checked !== data.maintenanceMode ||
+      upgrades.input.checked !== (data.membershipUpgradesEnabled !== false) ||
+      pricingSelect.value !== (data.membershipUpgradePricingRule || "price_difference") ||
+      rulesInput.value.trim() !== JSON.stringify(data.membershipUpgradeRules || [], null, 2) ||
       rateInput.value.trim() !== originalRate;
 
     function updateSaveState() {
@@ -136,6 +170,9 @@
 
     registration.input.addEventListener("change", updateSaveState);
     maintenance.input.addEventListener("change", updateSaveState);
+    upgrades.input.addEventListener("change", updateSaveState);
+    pricingSelect.addEventListener("change", updateSaveState);
+    rulesInput.addEventListener("input", updateSaveState);
     rateInput.addEventListener("input", updateSaveState);
 
     reload.addEventListener("click", load);
@@ -168,6 +205,24 @@
         if (maintenance.input.checked !== data.maintenanceMode) {
           body.maintenanceMode = maintenance.input.checked;
         }
+        if (upgrades.input.checked !== (data.membershipUpgradesEnabled !== false)) {
+          body.membershipUpgradesEnabled = upgrades.input.checked;
+        }
+        if (pricingSelect.value !== (data.membershipUpgradePricingRule || "price_difference")) {
+          body.membershipUpgradePricingRule = pricingSelect.value;
+        }
+        if (rulesInput.value.trim() !== JSON.stringify(data.membershipUpgradeRules || [], null, 2)) {
+          let parsedRules;
+          try {
+            parsedRules = JSON.parse(rulesInput.value || "[]");
+          } catch {
+            throw new Error("Allowed upgrade routes must be valid JSON.");
+          }
+          if (!Array.isArray(parsedRules)) {
+            throw new Error("Allowed upgrade routes must be a JSON array.");
+          }
+          body.membershipUpgradeRules = parsedRules;
+        }
         if (rate !== data.exchangeRateKesPerUsd) {
           body.exchangeRateKesPerUsd = rate;
         }
@@ -187,7 +242,15 @@
     });
 
     actions.append(save, reload);
-    card.append(registration.row, maintenance.row, rateLabel, actions);
+    card.append(
+      registration.row,
+      maintenance.row,
+      upgrades.row,
+      pricingLabel,
+      rulesLabel,
+      rateLabel,
+      actions
+    );
 
     if (data.updatedAt) {
       card.append(element(
