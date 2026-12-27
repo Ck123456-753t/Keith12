@@ -43,7 +43,7 @@ module.exports = async function requireAuth(req, res, next) {
 
     if (audioDebug) console.log("[audio-signature-debug] MongoDB lookup started");
     const user = await User.findById(payload.sub)
-      .select("_id role status firstName lastName username email profilePictureUrl sessionVersion");
+      .select("_id role status firstName lastName username email phone profilePictureUrl sessionVersion");
     if (audioDebug) {
       console.log("[audio-signature-debug] MongoDB lookup finished", {
         elapsedMs: Date.now() - audioStartedAt,
