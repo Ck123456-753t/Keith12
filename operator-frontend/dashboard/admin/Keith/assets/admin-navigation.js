@@ -7,7 +7,7 @@
   const items = [
     ["keith.html", "Overview", "⌂"],
     ["users.html", "Users / Members", "♙"],
-    ["memberships.html", "Memberships", "✦"],
+    ["memberships.html", "Memberships & upgrades", "✦"],
     ["deposits.html", "Deposits", "↙"],
     ["withdrawals.html", "Withdrawals", "↗"],
     ["transactions.html", "Transactions", "⇄"],

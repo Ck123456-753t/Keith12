@@ -1,0 +1,311 @@
+body.network-admin[data-admin-page="memberships"] .membership-admin-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(320px, .8fr);
+  gap: 18px;
+  align-items: start;
+  margin-top: 18px;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-admin-card {
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid var(--na-border);
+  border-radius: var(--na-radius);
+  background: var(--na-panel);
+  box-shadow: 0 12px 38px rgba(0, 0, 0, .14);
+  backdrop-filter: blur(18px);
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-admin-card h2,
+body.network-admin[data-admin-page="memberships"] .membership-admin-card h3 {
+  margin: 0 0 7px;
+  color: var(--na-text);
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-admin-help {
+  margin: 0 0 18px;
+  color: var(--na-muted);
+  font-size: 13px;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-admin-toolbar,
+body.network-admin[data-admin-page="memberships"] .membership-admin-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-admin-actions {
+  justify-content: flex-start;
+  margin-top: 18px;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-admin-button {
+  min-height: 42px;
+  padding: 9px 14px;
+  color: var(--na-text);
+  background: rgba(41, 112, 69, .35);
+  border: 1px solid var(--na-border);
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-admin-button:hover:not(:disabled) {
+  background: rgba(71, 150, 98, .5);
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-admin-button:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-admin-button.primary {
+  color: #062012;
+  background: var(--na-green);
+  border-color: var(--na-green);
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-admin-button.danger {
+  color: #ffd6d6;
+  background: rgba(125, 30, 30, .35);
+  border-color: rgba(255, 120, 120, .42);
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-admin-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-admin-field,
+body.network-admin[data-admin-page="memberships"] .membership-admin-field-full {
+  display: grid;
+  gap: 6px;
+  color: var(--na-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-admin-field-full {
+  margin-top: 14px;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-admin-field input,
+body.network-admin[data-admin-page="memberships"] .membership-admin-field textarea,
+body.network-admin[data-admin-page="memberships"] .membership-admin-field select,
+body.network-admin[data-admin-page="memberships"] .membership-admin-field-full input,
+body.network-admin[data-admin-page="memberships"] .membership-admin-field-full textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  color: var(--na-text);
+  background: rgba(2, 15, 10, .92);
+  border: 1px solid var(--na-border);
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 400;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-admin-field textarea,
+body.network-admin[data-admin-page="memberships"] .membership-admin-field-full textarea {
+  min-height: 88px;
+  resize: vertical;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-admin-field small,
+body.network-admin[data-admin-page="memberships"] .membership-admin-field-full small {
+  color: var(--na-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-admin-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 15px;
+  color: var(--na-text);
+  font-size: 13px;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-admin-toggle input,
+body.network-admin[data-admin-page="memberships"] .membership-route-enabled input,
+body.network-admin[data-admin-page="memberships"] .membership-route-destinations input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--na-green);
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-admin-muted {
+  display: block;
+  color: var(--na-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-route-builder,
+body.network-admin[data-admin-page="memberships"] .membership-plan-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-route-row {
+  display: grid;
+  grid-template-columns: minmax(110px, .7fr) minmax(0, 1.6fr) auto;
+  gap: 12px;
+  align-items: start;
+  padding: 13px;
+  border: 1px solid rgba(139, 220, 164, .15);
+  border-radius: 12px;
+  background: rgba(2, 15, 10, .36);
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-route-source {
+  color: var(--na-text);
+  font-weight: 750;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-route-source small {
+  display: block;
+  margin-top: 3px;
+  color: var(--na-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-route-destinations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-route-destinations label,
+body.network-admin[data-admin-page="memberships"] .membership-route-enabled {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--na-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-plan-card {
+  padding: 16px;
+  border: 1px solid rgba(139, 220, 164, .16);
+  border-radius: 13px;
+  background: rgba(2, 15, 10, .36);
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-plan-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-plan-card h3 {
+  margin: 0;
+  font-size: 17px;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-plan-key,
+body.network-admin[data-admin-page="memberships"] .membership-plan-meta {
+  color: var(--na-muted);
+  font-size: 12px;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-plan-price {
+  margin: 12px 0 4px;
+  color: var(--na-green);
+  font-size: 25px;
+  font-weight: 800;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-plan-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-plan-tag,
+body.network-admin[data-admin-page="memberships"] .membership-plan-status {
+  display: inline-flex;
+  padding: 4px 8px;
+  border: 1px solid var(--na-border);
+  border-radius: 999px;
+  color: var(--na-green);
+  background: rgba(8, 35, 23, .65);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-plan-status.inactive {
+  color: #ffc7c7;
+  border-color: rgba(255, 120, 120, .35);
+  background: rgba(90, 25, 25, .35);
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-queue-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-queue-card {
+  padding: 16px;
+  border: 1px solid rgba(139, 220, 164, .16);
+  border-radius: 13px;
+  background: rgba(2, 15, 10, .36);
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-queue-count {
+  display: block;
+  margin-top: 8px;
+  color: var(--na-green);
+  font-size: 28px;
+  font-weight: 800;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-form-notice {
+  min-height: 20px;
+  margin: 12px 0 0;
+  color: var(--na-muted);
+  font-size: 13px;
+}
+
+body.network-admin[data-admin-page="memberships"] .membership-form-notice.error {
+  color: #ffc2c2;
+}
+
+@media (max-width: 900px) {
+  body.network-admin[data-admin-page="memberships"] .membership-admin-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 620px) {
+  body.network-admin[data-admin-page="memberships"] .membership-admin-field-grid,
+  body.network-admin[data-admin-page="memberships"] .membership-queue-grid,
+  body.network-admin[data-admin-page="memberships"] .membership-route-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body.network-admin[data-admin-page="memberships"] .membership-admin-card {
+    padding: 16px;
+  }
+}
