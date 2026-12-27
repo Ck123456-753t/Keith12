@@ -103,6 +103,8 @@ a{color:var(--blue);overflow-wrap:anywhere}
 </style>
 <link rel="icon" type="image/svg+xml" href="/assets/primetask-logo.svg">
 
+
+  <script src="/assets/js/config.js"></script>
   <script src="/assets/js/operator-guard.js" defer></script>
 </head>
 <body>
@@ -112,9 +114,7 @@ a{color:var(--blue);overflow-wrap:anywhere}
   <button id="refresh" class="btn soft" type="button">↻ Refresh queue</button>
 </header>
 
-<div class="kicker">Transcription operations · Quality assurance</div>
 <h1>Document Review</h1>
-<p class="intro">Review submitted work, inspect transcript text, download the original DOCX, and record an approval decision with an auditable review note.</p>
 
 <div class="notice"><strong>Financial safeguard:</strong> approving a submission credits the worker’s wallet through the backend transaction. Rejection requires a clear reason and returns the job for revision. Review the selected record carefully before confirming a decision.</div>
 <div id="message" class="message" role="status" aria-live="polite"></div>
@@ -127,7 +127,7 @@ a{color:var(--blue);overflow-wrap:anywhere}
 
 <div class="workspace">
   <section class="panel">
-    <div class="panel-head"><div><h2>Review queue</h2><p class="sub">Select a submission to inspect it.</p></div></div>
+    <div class="panel-head"><div><h2>Review queue</h2></div></div>
     <div class="filters">
       <input id="search" type="search" placeholder="Search member, job, or ID…" aria-label="Search submissions">
       <select id="status" aria-label="Submission status">
@@ -201,7 +201,6 @@ a{color:var(--blue);overflow-wrap:anywhere}
 
       <div id="decisionSection" class="section">
         <h3>Record review decision</h3>
-        <p class="sub">A rejection note is required. An approval can credit the listed reward to the member’s wallet.</p>
         <label for="reviewNote" class="meta-label">Review note / feedback</label>
         <textarea id="reviewNote" class="review-area" maxlength="2000" placeholder="For rejection, explain what must be corrected. For approval, add any useful review note."></textarea>
         <div class="review-actions">
@@ -215,7 +214,7 @@ a{color:var(--blue);overflow-wrap:anywhere}
 <p class="muted" style="margin-top:18px">Administrator access is enforced by the backend. This page does not expose Cloudinary document URLs or initiate M-Pesa payouts.</p>
 </main>
 
-<script src="/assets/js/config.js"></script>
+
 <script src="assets/admin-navigation.js"></script>
 <script>
 "use strict";

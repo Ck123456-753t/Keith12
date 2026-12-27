@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" data-operator-roles="admin,founder">
 <head>
-  
-  
+
+
 <link rel="stylesheet" href="/dashboard/admin/Keith/assets/admin-navigation.css">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -84,6 +84,8 @@ td strong{display:block;color:var(--navy)}
 </style>
 <link rel="icon" type="image/svg+xml" href="/assets/primetask-logo.svg">
 
+
+  <script src="/assets/js/config.js"></script>
   <script src="/assets/js/operator-guard.js" defer></script>
 </head>
 <body>
@@ -93,9 +95,7 @@ td strong{display:block;color:var(--navy)}
     <button id="refresh" class="btn soft" type="button">↻ Refresh submissions</button>
   </header>
 
-  <div class="kicker">Quality control · Submitted work</div>
   <h1>Transcription Submissions</h1>
-  <p class="intro">Inspect submitted transcription work, identify its associated job and member, and review the available submission details.</p>
 
   <div class="notice"><strong>Review safety:</strong> this page is read-only until the exact submission-review endpoint and its required fields are confirmed. Opening a record does not approve it, reject it, or change a member's earnings.</div>
   <div id="message" class="message" role="status" aria-live="polite"></div>
@@ -108,7 +108,7 @@ td strong{display:block;color:var(--navy)}
 
   <section class="panel">
     <div class="panel-head">
-      <div><h2>Submission register</h2><p class="sub">Search by member, job, submission ID, or status.</p></div>
+      <div><h2>Submission register</h2></div>
       <div class="filters">
         <input id="search" class="search" type="search" placeholder="Search submissions…" aria-label="Search submissions">
         <select id="status" aria-label="Filter submission status">
@@ -139,7 +139,7 @@ td strong{display:block;color:var(--navy)}
   </section>
 </div>
 
-<script src="/assets/js/config.js"></script>
+
 <script src="assets/admin-navigation.js"></script>
 <script>
 "use strict";

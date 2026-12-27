@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" data-operator-roles="admin,founder">
 <head>
-  
-  
+
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#07101f">
@@ -72,6 +72,8 @@ button:disabled{opacity:.55;cursor:wait}
 </style>
 <link rel="icon" type="image/svg+xml" href="/assets/primetask-logo.svg">
 
+
+  <script src="/assets/js/config.js"></script>
   <script src="/assets/js/operator-guard.js" defer></script>
 </head>
 <body>
@@ -81,9 +83,7 @@ button:disabled{opacity:.55;cursor:wait}
   <a href="transcription-jobs" style="color:#a9caff;text-decoration:none;font-weight:750">View job register ↗</a>
 </header>
 
-<div class="small">WORK QUEUE / JOB CREATION</div>
 <h1>Post transcription jobs</h1>
-<p class="lead">Upload up to seven audio files, set one reward per job, and publish immediately or schedule the batch. Audio duration is verified by the server before each job is created.</p>
 <div id="message" class="message" role="status" aria-live="polite"></div>
 
 <form id="jobForm">
@@ -160,7 +160,7 @@ button:disabled{opacity:.55;cursor:wait}
 </section>
 </main>
 
-<script src="/assets/js/config.js"></script>
+
 <script src="assets/admin-navigation.js"></script>
 <script src="assets/cloudinary-audio-upload.js"></script>
 <script>

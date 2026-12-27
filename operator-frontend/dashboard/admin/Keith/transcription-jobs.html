@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" data-operator-roles="admin,founder">
 <head>
-  
-  
+
+
 <link rel="stylesheet" href="/dashboard/admin/Keith/assets/admin-navigation.css">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -75,6 +75,8 @@ td strong{display:block;color:var(--navy);font-size:13px}
 </style>
 <link rel="icon" type="image/svg+xml" href="/assets/primetask-logo.svg">
 
+
+  <script src="/assets/js/config.js"></script>
   <script src="/assets/js/operator-guard.js" defer></script>
 </head>
 <body>
@@ -84,9 +86,7 @@ td strong{display:block;color:var(--navy);font-size:13px}
     <button class="btn secondary" id="refresh" type="button">↻ Refresh jobs</button>
   </header>
 
-  <div class="kicker">Operations centre · Work management</div>
   <h1>Transcription Jobs</h1>
-  <p class="intro">Monitor published work, job requirements, rewards, and workflow status from one place. Actual records only, because imaginary dashboards are not particularly useful.</p>
 
   <div class="banner"><strong>Job management view.</strong> This page reads existing records from the admin API. It does not create, assign, or alter jobs until those actions are verified against the backend routes.</div>
   <div id="message" class="message" role="status" aria-live="polite"></div>
@@ -99,7 +99,7 @@ td strong{display:block;color:var(--navy);font-size:13px}
 
   <section class="panel">
     <div class="panelhead">
-      <div><h2>Job register</h2><p class="sub">Search and filter the jobs returned by the API.</p></div>
+      <div><h2>Job register</h2></div>
       <div class="filters">
         <input id="search" class="search" type="search" placeholder="Search title, ID, or description…" aria-label="Search jobs">
         <select id="status" aria-label="Filter by status">
@@ -125,7 +125,7 @@ td strong{display:block;color:var(--navy);font-size:13px}
   <p class="foot">Amounts are shown in USD when a job reward is present. Status labels reflect the returned record and are not inferred from missing data.</p>
 </main>
 
-<script src="/assets/js/config.js"></script>
+
 <script src="assets/admin-navigation.js"></script>
 <script>
 "use strict";

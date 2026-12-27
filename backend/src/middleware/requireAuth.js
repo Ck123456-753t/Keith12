@@ -7,7 +7,13 @@ const {
   PERSISTENT_SESSION_COOKIE_MAX_AGE
 } = require("../services/authCookiePolicy");
 
+function clearSessionCookie(req, res) {
+  res.clearCookie("ptw_session", cookieOptions(req));
+}
+
 module.exports = async function requireAuth(req, res, next) {
+  res.set("Cache-Control", "no-store");
+
   // A trusted upstream portal guard may already have authenticated this
   // request. Never replace that database-backed identity with client input.
   if (req.authenticated === true && req.user?._id && req.user?.role) return next();
@@ -51,6 +57,7 @@ module.exports = async function requireAuth(req, res, next) {
       user.status !== "active" ||
       Number(payload.sv || 0) !== Number(user.sessionVersion || 0)
     ) {
+      clearSessionCookie(req, res);
       return res.status(401).json({
         success: false,
         message: "Your session is invalid or your account is inactive."
@@ -58,6 +65,7 @@ module.exports = async function requireAuth(req, res, next) {
     }
 
     if (!payload.jti || !payload.did) {
+      clearSessionCookie(req, res);
       return res.status(401).json({
         success: false,
         message: "Your session must be renewed. Please sign in again."
@@ -80,6 +88,7 @@ module.exports = async function requireAuth(req, res, next) {
     }
 
     if (!activeSession) {
+      clearSessionCookie(req, res);
       return res.status(401).json({
         success: false,
         message: "Your session has been revoked. Please sign in again."
@@ -99,6 +108,7 @@ module.exports = async function requireAuth(req, res, next) {
     }
 
     if (!deviceAccess.allowed) {
+      clearSessionCookie(req, res);
       return res.status(deviceAccess.status || 403).json({
         success: false,
         code: deviceAccess.code || "DEVICE_ACCESS_DENIED",
@@ -110,6 +120,7 @@ module.exports = async function requireAuth(req, res, next) {
       String(deviceAccess.deviceId) !== String(activeSession.deviceId) ||
       String(payload.did) !== String(activeSession.deviceId)
     ) {
+      clearSessionCookie(req, res);
       return res.status(401).json({
         success: false,
         message: "Your session is not bound to this device. Please sign in again."
@@ -134,6 +145,7 @@ module.exports = async function requireAuth(req, res, next) {
       error.name === "JsonWebTokenError" ||
       error.name === "TokenExpiredError"
     ) {
+      clearSessionCookie(req, res);
       return res.status(401).json({
         success: false,
         message: "Your session has expired. Please sign in again."

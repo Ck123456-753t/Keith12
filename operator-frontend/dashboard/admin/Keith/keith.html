@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" data-operator-roles="admin,founder">
 <head>
-  
-  
+
+
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#061225">
@@ -130,14 +130,43 @@
     .nav-grid {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 14px;
+      gap: 9px;
     }
 
-    .nav-card { display: block; padding: 18px; transition: border-color .15s; }
-    .nav-card:hover { border-color: var(--blue); }
-    .nav-card .symbol { font-size: 21px; margin-bottom: 13px; }
-    .nav-card strong { display: block; margin-bottom: 7px; }
-    .nav-card p { font-size: 12px; margin: 0; }
+    .nav-card {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 54px;
+      padding: 10px 11px;
+      transition: border-color .15s, background-color .15s, transform .15s;
+    }
+    .nav-card:hover {
+      border-color: var(--blue);
+      background: #102744;
+      transform: translateY(-1px);
+    }
+    .nav-card .symbol {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 25px;
+      width: 25px;
+      height: 25px;
+      color: var(--blue);
+      background: rgba(96, 165, 250, .10);
+      border: 1px solid rgba(96, 165, 250, .22);
+      border-radius: 8px;
+      font-size: 15px;
+      line-height: 1;
+    }
+    .nav-card strong {
+      display: block;
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.25;
+    }
+    .nav-card p { display: none; }
 
     .queue-grid {
       display: grid;
@@ -159,20 +188,20 @@
     .empty { color: var(--muted); padding: 20px 0; font-size: 13px; }
     .foot { margin-top: 30px; padding-top: 17px; border-top: 1px solid var(--border); color: var(--muted); font-size: 11px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
-    @media (max-width: 950px) {
+    @media (max-width: 1150px) {
       .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .nav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .nav-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .queue-grid { grid-template-columns: 1fr; }
     }
 
-    @media (max-width: 540px) {
+    @media (max-width: 700px) {
       .shell { padding: 16px; }
       header { align-items: flex-start; flex-direction: column; }
       .header-right { width: 100%; justify-content: space-between; }
       .identity { text-align: left; }
       .stat { padding: 15px; }
       .nav-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
-      .nav-card { padding: 14px; }
+      .nav-card { min-height: 50px; padding: 9px 10px; }
       .item-top { flex-direction: column; gap: 7px; }
     }
 
@@ -463,6 +492,8 @@
   <link rel="stylesheet" href="/dashboard/admin/Keith/assets/admin-navigation.css">
 <link rel="icon" type="image/svg+xml" href="/assets/primetask-logo.svg">
 
+
+  <script src="/assets/js/config.js"></script>
   <script src="/assets/js/operator-guard.js" defer></script>
 </head>
 <body>
@@ -542,23 +573,23 @@
         </a>
         <a class="nav-card" href="/dashboard/admin/Keith/transcription">
           <div class="symbol">♫</div>
-          <strong>Transcription operations</strong>
-          <p>Create audio jobs, review submissions, and process transcription withdrawals.</p>
+          <strong>Transcription</strong>
+          <p>Open transcription operations.</p>
         </a>
         <a class="nav-card" href="/dashboard/services/note-taking/admin/">
           <div class="symbol">♫</div>
-          <strong>Note-taking operations</strong>
-          <p>Manage audio tasks, review notes submissions, tutorials, points packages, and withdrawals.</p>
+          <strong>Note-taking</strong>
+          <p>Open note-taking operations.</p>
         </a>
         <a class="nav-card" href="/dashboard/services/data-entry/admin/">
           <div class="symbol">▦</div>
-          <strong>Data Entry operations</strong>
-          <p>Manage jobs, submissions, bid packages, earnings, transactions, and withdrawals.</p>
+          <strong>Data Entry</strong>
+          <p>Open data-entry operations.</p>
         </a>
         <a class="nav-card" href="/dashboard/services/academic-writing/admin/">
           <div class="symbol">▤</div>
-          <strong>Academic Writing operations</strong>
-          <p>Manage writing jobs, applications, bid packages, wallets, and transactions.</p>
+          <strong>Academic Writing</strong>
+          <p>Open academic-writing operations.</p>
         </a>
       </div>
     </section>
@@ -740,7 +771,7 @@
     </footer>
   </main>
 
-  <script src="../../../assets/js/config.js"></script>
+
   <script>
     "use strict";
 

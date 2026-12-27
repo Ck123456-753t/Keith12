@@ -2,8 +2,8 @@
 <html lang="en" data-operator-roles="admin,founder,notes_operator">
 <head>
   <base href="/dashboard/services/note-taking/admin/">
-  
-  
+
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#09111e">
@@ -20,13 +20,12 @@
 
 <main>
   <header class="topbar">
-    <div><div class="eyebrow">PrimeTask Workspace / Notes</div><div class="muted">Dedicated administration</div></div>
+    <div><div class="eyebrow">PrimeTask Workspace / Notes</div></div>
     <button class="secondary" id="refreshBtn" type="button">Refresh data</button>
   </header>
   <section style="margin-top:25px">
     <div class="eyebrow">Control room</div>
     <h1>Submission Review</h1>
-    <p class="subtitle">Read members' submitted notes and make review decisions.</p>
   </section>
   <div id="message" class="message" role="status" aria-live="polite"></div>
   <section class="panel"><div class="panel-head"><div><h2>Notes submissions</h2><p class="muted">Approval credits the separate Notes earnings wallet. Rejection requires a reason.</p></div><div class="field"><label for="filterStatus">Submission status</label><select id="filterStatus"><option value="submitted">Awaiting review</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></div></div>

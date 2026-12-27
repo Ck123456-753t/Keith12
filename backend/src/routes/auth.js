@@ -466,6 +466,8 @@ router.post("/register", async (req, res) => {
  * POST /api/auth/login
  */
 router.post("/login", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+
   try {
     const portal = normalizeText(req.body?.portal).toLowerCase();
     const operatorLogin = portal === "operator";
@@ -660,6 +662,8 @@ router.post("/login", async (req, res) => {
  * POST /api/auth/logout
  */
 router.post("/logout", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+
   const token = req.cookies?.[COOKIE_NAME];
 
   if (token) {

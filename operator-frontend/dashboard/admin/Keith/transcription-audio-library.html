@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" data-operator-roles="admin,founder">
 <head>
-  
-  
+
+
 <link rel="stylesheet" href="/dashboard/admin/Keith/assets/admin-navigation.css">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -163,6 +163,8 @@ h1{
 </style>
 <link rel="icon" type="image/svg+xml" href="/assets/primetask-logo.svg">
 
+
+  <script src="/assets/js/config.js"></script>
   <script src="/assets/js/operator-guard.js" defer></script>
 </head>
 <body>
@@ -175,17 +177,11 @@ h1{
     <button class="btn secondary" id="reset" type="button">Reset workspace</button>
   </header>
 
-  <div class="kicker">Transcription operations · Secure media</div>
   <h1>Audio Library</h1>
-  <p class="intro">
-    Upload source recordings for transcription jobs. Files are validated
-    and stored as authenticated Cloudinary assets rather than public audio links.
-  </p>
 
   <div class="layout">
     <section class="panel">
       <h2>Import a recording</h2>
-      <p class="sub">Choose one supported audio file, review it, then upload it securely.</p>
 
       <div class="drop" id="drop">
         <div class="audio-icon" aria-hidden="true">♫</div>
@@ -253,7 +249,7 @@ h1{
   <p class="footer">PrimeTask Workspace · Transcription Administration · Secure upload interface</p>
 </main>
 
-<script src="/assets/js/config.js"></script>
+
 <script src="assets/admin-navigation.js"></script>
 <script src="assets/cloudinary-audio-upload.js"></script>
 <script>
