@@ -82,12 +82,28 @@
   }
 
   async function loadWallet() {
-    const data = await api("/notes/wallet/");
-    const wallet = data.wallet || {};
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
 
-    set("availableBalanceValue", money(wallet.availableBalance));
-    set("totalEarningsValue", money(wallet.totalEarnings));
-    set("balanceCaption", "Your current available Notes earnings balance.");
+    try {
+      const data = await api("/notes/wallet/", {
+        signal: controller.signal,
+        cache: "no-store"
+      });
+
+      const wallet = data.wallet || {};
+
+      set("availableBalanceValue", money(wallet.availableBalance));
+      set("totalEarningsValue", money(wallet.totalEarnings));
+      set("balanceCaption", "Your current available Notes earnings balance.");
+    } catch (error) {
+      if (error.name === "AbortError") {
+        throw new Error("Wallet request timed out after 15 seconds. Check the API connection.");
+      }
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 
   async function loadTasks() {
@@ -245,8 +261,17 @@
           "activeTasksValue",
           "submittedTasksValue"
         ];
+
         console.error("Dashboard section failed:", fields[index], result.reason);
-        if (index === 1) set("balanceCaption", result.reason.message);
+
+        if (index === 1) {
+          set("availableBalanceValue", "Unavailable");
+          set("totalEarningsValue", "Unavailable");
+          set(
+            "balanceCaption",
+            result.reason?.message || "Unable to load your Notes wallet."
+          );
+        }
       }
     });
   }
