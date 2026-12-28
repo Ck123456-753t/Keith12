@@ -44,7 +44,15 @@
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok || data.success === false) {
-      throw new Error(data.message || "The request could not be completed.");
+      const detail =
+        data.message ||
+        data.error ||
+        data.code ||
+        "No error message returned by the server.";
+
+      throw new Error(
+        "HTTP " + response.status + " on " + path + ": " + detail
+      );
     }
 
     return data;
