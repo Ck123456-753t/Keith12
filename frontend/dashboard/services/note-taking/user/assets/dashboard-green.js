@@ -94,7 +94,7 @@
     const timeout = setTimeout(() => controller.abort(), 15000);
 
     try {
-      const data = await api("/notes/wallet/", {
+      const data = await api("/notes/wallet", {
         signal: controller.signal,
         cache: "no-store"
       });
