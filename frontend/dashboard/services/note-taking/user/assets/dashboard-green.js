@@ -267,10 +267,22 @@
         if (index === 1) {
           set("availableBalanceValue", "Unavailable");
           set("totalEarningsValue", "Unavailable");
-          set(
-            "balanceCaption",
-            result.reason?.message || "Unable to load your Notes wallet."
-          );
+
+          const walletError =
+            result.reason?.message ||
+            result.reason?.name ||
+            String(result.reason || "Unknown wallet error");
+
+          const caption = $("balanceCaption");
+
+          if (caption) {
+            caption.textContent = "WALLET ERROR: " + walletError;
+            caption.style.cssText =
+              "display:block!important;color:#b42318!important;" +
+              "font-size:13px!important;font-weight:700!important;" +
+              "line-height:1.5!important;margin-top:10px!important;" +
+              "overflow-wrap:anywhere!important;";
+          }
         }
       }
     });
