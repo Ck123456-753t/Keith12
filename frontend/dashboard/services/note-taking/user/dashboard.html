@@ -11,12 +11,12 @@
 
 <style>
 :root {
-  --forest:#09251E;
-  --green:#12372B;
-  --surface:#14382D;
-  --gold:#D6B879;
-  --sage:#A5B9AD;
-  --ivory:#F2F5EF;
+  --forest:#102b50;
+  --green:#174ea6;
+  --surface:#183e70;
+  --gold:#f28c28;
+  --sage:#b8c9df;
+  --ivory:#f4f7fc;
   --white:#fff;
   --muted:#77877F;
   --line:#E4EAE5;
@@ -26,8 +26,8 @@
 html{scroll-behavior:smooth}
 body{
   margin:0;
-  background:#F3F6F2;
-  color:#172B22;
+  background:#f3f6fb;
+  color:#172b45;
   font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
 }
 a{color:inherit;text-decoration:none}
@@ -109,12 +109,12 @@ h1{font-size:clamp(25px,4vw,36px);line-height:1.15;letter-spacing:-1px;margin:0}
 .workspace-link:hover{border-color:var(--gold);transform:translateY(-2px)}
 .link-icon{
   width:43px;height:43px;border-radius:11px;
-  background:#EAF0EA;color:var(--green);
+  background:#edf3fc;color:var(--green);
   display:grid;place-items:center;font-size:19px;flex:none;
 }
 .link-title{font-weight:750;color:var(--forest);font-size:14px}
 .link-description{font-size:12px;color:var(--muted);margin-top:3px}
-.link-arrow{margin-left:auto;color:#A08A55;font-size:19px}
+.link-arrow{margin-left:auto;color:#174ea6;font-size:19px}
 
 .account-section{
   margin-top:35px;background:white;border:1px solid var(--line);
@@ -127,7 +127,7 @@ h1{font-size:clamp(25px,4vw,36px);line-height:1.15;letter-spacing:-1px;margin:0}
   border:1px solid var(--line);border-radius:8px;
   padding:10px 15px;font-weight:650;color:var(--green);
 }
-.account-links a:hover{border-color:var(--gold);background:#FAF8F1}
+.account-links a:hover{border-color:var(--gold);background:#f3f7ff}
 
 .bottom-line{margin-top:35px;border-top:1px solid var(--line);padding-top:17px;color:#8B988F;font-size:11px}
 
@@ -154,6 +154,165 @@ h1{font-size:clamp(25px,4vw,36px);line-height:1.15;letter-spacing:-1px;margin:0}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;transition:none!important}
 }
+
+.dashboard-navigation {
+  max-width: 1180px;
+  margin: 18px auto 0;
+  padding: 0 25px;
+}
+.dashboard-navigation-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+  color: #102b50;
+}
+.dashboard-navigation-title strong {
+  font-size: 13px;
+  font-weight: 850;
+}
+.dashboard-navigation-title span {
+  color: #71819a;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.dashboard-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid #dce6f3;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 5px 16px rgba(16, 43, 80, .06);
+}
+.dashboard-quick-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid #e1e9f4;
+  border-radius: 9px;
+  background: #f8faff;
+  color: #263c59;
+  font-size: 12px;
+  font-weight: 750;
+}
+.dashboard-quick-links a:hover {
+  background: #edf4ff;
+  border-color: #a9c6f4;
+  color: #174ea6;
+}
+.dashboard-quick-links a[hidden] { display: none !important; }
+.dashboard-quick-links a.active {
+  background: #123c70;
+  border-color: #123c70;
+  color: #fff;
+}
+.dashboard-quick-links a:focus-visible {
+  outline: 2px solid #f28c28;
+  outline-offset: 2px;
+}
+@media(max-width:720px) {
+  .dashboard-navigation { padding: 0 16px; }
+  .dashboard-quick-links a {
+    flex: 1 1 calc(50% - 7px);
+    justify-content: flex-start;
+  }
+}
+
+
+.member-overview {
+  margin: 28px 0 22px;
+}
+
+.member-overview-heading {
+  margin-bottom: 18px;
+}
+
+.member-overview .eyebrow {
+  margin: 0 0 7px;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+.member-overview h1 {
+  margin: 0;
+  color: #102b50;
+  font-size: clamp(23px, 4vw, 30px);
+  font-weight: 800;
+  letter-spacing: -.7px;
+}
+
+.overview-caption {
+  margin: 6px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.member-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.member-stat {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #dce6f3;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.member-stat .stat-label {
+  display: block;
+  margin-bottom: 9px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.member-stat strong {
+  display: block;
+  overflow-wrap: anywhere;
+  color: #123c70;
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.member-stat[hidden] {
+  display: none !important;
+}
+
+@media(max-width: 720px) {
+  .member-overview {
+    margin-top: 22px;
+  }
+
+  .member-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .member-stat {
+    padding: 13px;
+  }
+
+  .member-stat strong {
+    font-size: 19px;
+  }
+}
+
+@media(max-width: 360px) {
+  .member-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 </style>
 </head>
 
@@ -168,69 +327,63 @@ h1{font-size:clamp(25px,4vw,36px);line-height:1.15;letter-spacing:-1px;margin:0}
   </a>
 
   <div class="top-actions">
-    <div class="menu-wrap">
-      <button class="menu-trigger" id="menuTrigger" type="button" aria-expanded="false" aria-controls="mainMenu">
-        ☰ <span class="menu-label">Menu</span>
-      </button>
-      <nav class="dropdown" id="mainMenu" aria-label="Workspace navigation">
-        <div class="dropdown-label">Workspace</div>
-        <a class="active" href="dashboard.html">Dashboard</a>
-        <a href="tasks.html">Browse assignments</a>
-        <a href="my-work.html">My work</a>
-        <a href="submissions.html">My submissions</a>
-        <div class="dropdown-label">Account</div>
-        <a href="points.html">Notes Points</a>
-        <a href="wallet.html">Earnings wallet</a>
-        <a href="transactions.html">Transactions</a>
-      </nav>
-    </div>
     <button class="icon-button" id="notificationsButton" type="button" aria-label="Notifications">♧</button>
     <button class="avatar" id="profileButton" type="button" aria-label="Profile">U</button>
   </div>
 </header>
 
-<main>
-  <section class="welcome">
-    <div>
-      <p class="eyebrow">Member workspace</p>
-      <h1>Your Notes Dashboard</h1>
-      <p class="welcome-copy">Manage assignments, submissions and earnings.</p>
-    </div>
-    <a class="primary-button" href="tasks.html">Browse assignments →</a>
-  </section>
-
-  <div class="section-heading">
-    <div>
-      <h2>Workspace</h2>
-      <p>Choose where you want to continue.</p>
-    </div>
+<nav class="dashboard-navigation" aria-label="Quick Links">
+  <div class="dashboard-navigation-title">
+    <strong>Navigation</strong>
+    <span>Quick Links</span>
   </div>
+  <div class="dashboard-quick-links">
+    <a class="active" aria-current="page" href="dashboard.html">⌂ Dashboard</a>
+    <a href="tasks.html">▤ Browse assignments</a>
+    <a href="my-work.html">◷ My work</a>
+    <a href="submissions.html">✓ My submissions</a>
+    <a href="points.html" data-notes-membership-only hidden>✦ Notes Points</a>
+    <a href="wallet.html">$ Earnings wallet</a>
+    <a href="transactions.html">↔ Transactions</a>
+  </div>
+</nav>
 
-  <section class="workspace-grid" aria-label="Workspace links">
-    <a class="workspace-link" href="tasks.html">
-      <span class="link-icon">▤</span>
-      <span><span class="link-title">Browse assignments</span><span class="link-description">Find available work</span></span>
-      <span class="link-arrow">→</span>
-    </a>
-    <a class="workspace-link" href="my-work.html">
-      <span class="link-icon">◷</span>
-      <span><span class="link-title">My work</span><span class="link-description">Continue assigned tasks</span></span>
-      <span class="link-arrow">→</span>
-    </a>
-    <a class="workspace-link" href="submissions.html">
-      <span class="link-icon">✓</span>
-      <span><span class="link-title">My submissions</span><span class="link-description">Review submitted notes</span></span>
-      <span class="link-arrow">→</span>
-    </a>
-  </section>
 
-  <section class="account-section">
-    <div class="account-heading">Your account</div>
-    <p class="account-description">Points, earnings and transaction history.</p>
-    <div class="account-links">
-      <a href="points.html">Notes Points</a>
-      <a href="wallet.html">Earnings wallet</a>
-      <a href="transactions.html">Transactions</a>
+<main>
+  <section class="member-overview" aria-label="Member overview">
+    <div class="member-overview-heading">
+      <div>
+        <p class="eyebrow">NOTE TAKING WORKSPACE</p>
+        <h1 id="memberGreeting">Welcome</h1>
+        <p class="overview-caption">Your work and earnings at a glance.</p>
+      </div>
+    </div>
+
+    <div class="member-stats" aria-label="Account summary">
+      <article class="member-stat">
+        <span class="stat-label">Total earnings</span>
+        <strong id="totalEarningsValue">Loading...</strong>
+      </article>
+
+      <article class="member-stat">
+        <span class="stat-label">Available balance</span>
+        <strong id="availableBalanceValue">Loading...</strong>
+      </article>
+
+      <article class="member-stat">
+        <span class="stat-label">Active tasks</span>
+        <strong id="activeTasksValue">Loading...</strong>
+      </article>
+
+      <article class="member-stat">
+        <span class="stat-label">Submitted tasks</span>
+        <strong id="submittedTasksValue">Loading...</strong>
+      </article>
+
+      <article class="member-stat" id="notesPointsCard" hidden>
+        <span class="stat-label">Notes Points</span>
+        <strong id="notesPointsValue">Loading...</strong>
+      </article>
     </div>
   </section>
 
@@ -241,33 +394,9 @@ h1{font-size:clamp(25px,4vw,36px);line-height:1.15;letter-spacing:-1px;margin:0}
 
 <script>
 (() => {
-  const trigger = document.getElementById('menuTrigger');
-  const menu = document.getElementById('mainMenu');
   const toast = document.getElementById('toast');
   let toastTimer;
 
-  function closeMenu(){
-    menu.classList.remove('open');
-    trigger.setAttribute('aria-expanded','false');
-  }
-
-  trigger.addEventListener('click',event=>{
-    event.stopPropagation();
-    const open=menu.classList.toggle('open');
-    trigger.setAttribute('aria-expanded',String(open));
-  });
-
-  document.addEventListener('click',event=>{
-    if(!event.target.closest('.menu-wrap')) closeMenu();
-  });
-
-  document.addEventListener('keydown',event=>{
-    if(event.key==='Escape') closeMenu();
-  });
-
-  menu.querySelectorAll('a').forEach(link=>{
-    link.addEventListener('click',closeMenu);
-  });
 
   function showToast(message){
     toast.textContent=message;
@@ -285,5 +414,9 @@ h1{font-size:clamp(25px,4vw,36px);line-height:1.15;letter-spacing:-1px;margin:0}
   });
 })();
 </script>
+
+<script src="/assets/js/config.js"></script>
+<script src="assets/dashboard.js"></script>
+
 </body>
 </html>
