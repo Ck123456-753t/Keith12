@@ -201,7 +201,14 @@
     return saveData;
   };
 
-  if ("serviceWorker" in navigator) {
+  const currentPath = window.location.pathname;
+  const isMemberAppPath =
+    currentPath === "/auth/login" ||
+    currentPath === "/auth/login/" ||
+    currentPath === "/dashboard" ||
+    currentPath.startsWith("/dashboard/");
+
+  if ("serviceWorker" in navigator && isMemberAppPath) {
     window.addEventListener("load", () => {
       registerPtwServiceWorker().catch(error => {
         console.warn("PrimeTask background notifications unavailable:", error.message);
